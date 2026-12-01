@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://io7v5q5exmha"]
+
+[ext_resource type="PackedScene" uid="uid://bhdyosmyqjban" path="res://Model/柯西高达.fbx" id="1_k3834"]
+
+[node name="root" type="Node3D" unique_id=1631492127]
+
+[node name="柯西高达" parent="." unique_id=1789223039 instance=ExtResource("1_k3834")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.013798952, 0.0016236901, -0.012562871)

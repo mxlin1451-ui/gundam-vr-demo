@@ -1,0 +1,162 @@
+[gd_scene format=3 uid="uid://dj8l334iuo232"]
+
+[ext_resource type="Script" uid="uid://mvi70wipvd7k" path="res://debug_flight/flight_body.gd" id="1_body"]
+[ext_resource type="Script" uid="uid://dw87t03xsrwtt" path="res://debug_flight/debug_flight_input.gd" id="2_input"]
+[ext_resource type="Script" uid="uid://dlw0oxfo5kd7m" path="res://debug_flight/flight_hud.gd" id="3_hud"]
+[ext_resource type="PackedScene" path="res://arm_rig/arm_rig.tscn" id="4_arms"]
+[ext_resource type="Script" uid="uid://cr5tdyk7j4fnl" path="res://arm_rig/xr_arm_adapter.gd" id="5_xr"]
+
+[sub_resource type="Environment" id="Environment_space"]
+background_mode = 1
+background_color = Color(0.008, 0.015, 0.035, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.45, 0.6, 0.85, 1)
+ambient_light_energy = 0.8
+
+[sub_resource type="Shader" id="Shader_grid"]
+code = "shader_type spatial;
+render_mode unshaded, cull_disabled;
+varying vec3 world_position;
+void vertex() { world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+ vec2 cell = abs(fract(world_position.xz / 10.0 - 0.5) - 0.5) / max(fwidth(world_position.xz / 10.0), vec2(0.0001));
+ float line = 1.0 - min(min(cell.x, cell.y), 1.0);
+ ALBEDO = mix(vec3(0.012, 0.025, 0.05), vec3(0.08, 0.23, 0.32), line);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="Material_grid"]
+render_priority = 0
+shader = SubResource("Shader_grid")
+
+[sub_resource type="PlaneMesh" id="Mesh_grid"]
+material = SubResource("Material_grid")
+size = Vector2(3000, 3000)
+
+[sub_resource type="StandardMaterial3D" id="Material_cyan"]
+shading_mode = 0
+albedo_color = Color(0.12, 0.75, 0.95, 1)
+
+[sub_resource type="TorusMesh" id="Mesh_gate"]
+material = SubResource("Material_cyan")
+inner_radius = 9.5
+outer_radius = 10.0
+rings = 48
+ring_segments = 12
+
+[sub_resource type="StandardMaterial3D" id="Material_orange"]
+shading_mode = 0
+albedo_color = Color(1, 0.48, 0.12, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_beacon"]
+material = SubResource("Material_orange")
+size = Vector3(3, 5, 3)
+
+[sub_resource type="BoxShape3D" id="Shape_body"]
+size = Vector3(2, 2, 4)
+
+[sub_resource type="StyleBoxFlat" id="Style_hud"]
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+bg_color = Color(0.015, 0.03, 0.06, 0.9)
+
+[node name="DebugFlight" type="Node3D" unique_id=1369129640]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1584235463]
+environment = SubResource("Environment_space")
+
+[node name="ReferenceGrid" type="MeshInstance3D" parent="." unique_id=1520748367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -10, -1000)
+mesh = SubResource("Mesh_grid")
+
+[node name="Gate40m" type="MeshInstance3D" parent="." unique_id=883298597]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, -40)
+mesh = SubResource("Mesh_gate")
+
+[node name="Gate120m" type="MeshInstance3D" parent="." unique_id=1758752915]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, -120)
+mesh = SubResource("Mesh_gate")
+
+[node name="Gate300m" type="MeshInstance3D" parent="." unique_id=116317563]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, -300)
+mesh = SubResource("Mesh_gate")
+
+[node name="BeaconNearLeft" type="MeshInstance3D" parent="." unique_id=1709454823]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0, -28)
+mesh = SubResource("Mesh_beacon")
+
+[node name="BeaconNearRight" type="MeshInstance3D" parent="." unique_id=1546453745]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 0, -28)
+mesh = SubResource("Mesh_beacon")
+
+[node name="BeaconFarLeft" type="MeshInstance3D" parent="." unique_id=78009949]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -24, 6, -90)
+mesh = SubResource("Mesh_beacon")
+
+[node name="BeaconFarRight" type="MeshInstance3D" parent="." unique_id=1036146648]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -4, -90)
+mesh = SubResource("Mesh_beacon")
+
+[node name="FlightBody" type="RigidBody3D" parent="." unique_id=1067742852 node_paths=PackedStringArray("flight_input")]
+physics_interpolation_mode = 1
+mass = 1000.0
+gravity_scale = 0.0
+can_sleep = false
+linear_damp_mode = 1
+angular_damp_mode = 1
+script = ExtResource("1_body")
+flight_input = NodePath("DebugInput")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FlightBody" unique_id=214103044]
+shape = SubResource("Shape_body")
+
+[node name="DebugInput" type="Node" parent="FlightBody" unique_id=1956429018 node_paths=PackedStringArray("left_controller", "right_controller")]
+script = ExtResource("2_input")
+left_controller = NodePath("../XROrigin3D/LeftHand")
+right_controller = NodePath("../XROrigin3D/RightHand")
+
+[node name="Camera3D" type="Camera3D" parent="FlightBody" unique_id=2080785448]
+current = true
+near = 0.02
+
+[node name="CockpitLight" type="OmniLight3D" parent="FlightBody" unique_id=1086728001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -0.3)
+light_energy = 0.5
+omni_range = 2.0
+
+[node name="ArmRig" parent="FlightBody" unique_id=1434880318 instance=ExtResource("4_arms")]
+
+[node name="XROrigin3D" type="XROrigin3D" parent="FlightBody" unique_id=1065096431 node_paths=PackedStringArray("flight_input", "arm_controller", "desktop_camera", "xr_camera", "left_controller", "right_controller")]
+script = ExtResource("5_xr")
+flight_input = NodePath("../DebugInput")
+arm_controller = NodePath("../ArmRig")
+desktop_camera = NodePath("../Camera3D")
+xr_camera = NodePath("XRCamera3D")
+left_controller = NodePath("LeftHand")
+right_controller = NodePath("RightHand")
+
+[node name="XRCamera3D" type="XRCamera3D" parent="FlightBody/XROrigin3D" unique_id=1563855283]
+near = 0.02
+
+[node name="LeftHand" type="XRController3D" parent="FlightBody/XROrigin3D" unique_id=1167258805]
+tracker = &"left_hand"
+pose = &"grip"
+
+[node name="RightHand" type="XRController3D" parent="FlightBody/XROrigin3D" unique_id=1713393232]
+tracker = &"right_hand"
+pose = &"grip"
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1707147434]
+
+[node name="Label" type="Label" parent="HUD" unique_id=1157045123 node_paths=PackedStringArray("body")]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 900.0
+offset_bottom = 205.0
+theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("Style_hud")
+script = ExtResource("3_hud")
+body = NodePath("../../FlightBody")

@@ -1,0 +1,107 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Gundam_VRDemo"
+run/main_scene="res://debug_flight/debug_flight.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+config/icon="res://icon.svg"
+
+[autoload]
+
+XRToolsUserSettings="*uid://bqgb8i74tm0t"
+XRToolsRumbleManager="*uid://by853dk86g1qw"
+
+[display]
+
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot-xr-tools/plugin.cfg")
+
+[input]
+
+move_left={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":65)]
+}
+move_right={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":68)]
+}
+move_forward={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":87)]
+}
+move_backward={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":83)]
+}
+move_up={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":32)]
+}
+move_down={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":67)]
+}
+thruster_boost={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":4194325)]
+}
+fire_primary={
+"deadzone": 0.0,
+"events": [Object(InputEventMouseButton,"button_index":1)]
+}
+saber_stance={
+"deadzone": 0.0,
+"events": [Object(InputEventMouseButton,"button_index":2)]
+}
+target_previous={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":4194321)]
+}
+target_next={
+"deadzone": 0.0,
+"events": [Object(InputEventKey,"physical_keycode":4194323)]
+}
+
+[layer_names]
+
+3d_physics/layer_1="Static World"
+3d_physics/layer_2="Dynamic World"
+3d_physics/layer_3="Pickable Objects"
+3d_physics/layer_4="Wall Walking"
+3d_physics/layer_5="Grappling Target"
+3d_physics/layer_17="Held Objects"
+3d_physics/layer_18="Player Hands"
+3d_physics/layer_19="Grab Handles"
+3d_physics/layer_20="Player Body"
+3d_physics/layer_21="Pointable Objects"
+3d_physics/layer_22="Hand Pose Areas"
+3d_physics/layer_23="UI Objects"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+common/physics_interpolation=true
+
+[rendering]
+
+rendering_device/driver.windows="d3d12"
+renderer/rendering_method="mobile"
+
+[xr]
+
+openxr/enabled=true
+shaders/enabled=true
