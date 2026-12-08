@@ -1,0 +1,55 @@
+[gd_scene format=3]
+
+[node name="HudDashboard" type="Control"]
+custom_minimum_size = Vector2(800, 400)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 800.0
+offset_bottom = 400.0
+
+[node name="Panel" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+expand_mode = 1
+
+[node name="Rows" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = 32.0
+offset_right = -32.0
+offset_bottom = -32.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 28
+
+[node name="Hp" type="Label" parent="Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
+theme_override_font_sizes/font_size = 40
+text = "HP      --- / 100   [placeholder]"
+
+[node name="En" type="Label" parent="Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
+theme_override_font_sizes/font_size = 40
+text = "EN      --- / 100   [placeholder]"
+
+[node name="Shield" type="Label" parent="Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
+theme_override_font_sizes/font_size = 40
+text = "SHIELD  --- / 100   [placeholder]"
+
+[node name="Weapon" type="Label" parent="Rows"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
+theme_override_font_sizes/font_size = 40
+text = "WEAPON  RIFLE / SABER   [placeholder]"

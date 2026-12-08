@@ -4,3 +4,11 @@
 
 [node name="ArmRig" type="Node3D"]
 script = ExtResource("1")
+
+[node name="GestureAnimation" type="AnimationPlayer" parent="."]
+root_node = NodePath("..")
+callback_mode_process = 2
+
+[node name="ActionAnimation" type="AnimationPlayer" parent="."]
+root_node = NodePath("..")
+callback_mode_process = 2

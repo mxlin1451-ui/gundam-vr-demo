@@ -1,0 +1,7 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://cockpit/aim_settings.gd" id="1"]
+
+[resource]
+resource_name = "Cockpit Aim Settings"
+script = ExtResource("1")

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <defs>
+    <radialGradient id="space" cx="50%" cy="50%" r="75%">
+      <stop offset="0%" stop-color="#101826"/>
+      <stop offset="100%" stop-color="#05070d"/>
+    </radialGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff6a3d" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#ff6a3d" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse">
+      <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#2a3550" stroke-width="0.6" opacity="0.5"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="1200" fill="url(#space)"/>
+  <rect width="1200" height="1200" fill="url(#grid)"/>
+
+  <!-- Soft boundary R=2500 (map edge) -->
+  <circle cx="600" cy="600" r="540" fill="none" stroke="#3d5a8a" stroke-width="2" stroke-dasharray="10 8"/>
+  <text x="600" y="44" fill="#7fa4d8" font-family="sans-serif" font-size="18" text-anchor="middle">软边界 R = 2500m（强制折返）  |  告警环 R = 2200m</text>
+  <circle cx="600" cy="600" r="475" fill="none" stroke="#3d5a8a" stroke-width="1.4" stroke-dasharray="4 6" opacity="0.8"/>
+  <text x="742" y="130" fill="#5c7bb0" font-family="sans-serif" font-size="14">HUD 返航告警 R=2200m</text>
+
+  <!-- Outer sparse debris ring 1800-2500 -->
+  <g fill="#1a2233" stroke="#31415f" stroke-width="1">
+    <circle cx="150" cy="520" r="14"/><circle cx="185" cy="700" r="10"/>
+    <circle cx="1050" cy="480" r="13"/><circle cx="1090" cy="640" r="9"/>
+    <circle cx="560" cy="1090" r="12"/><circle cx="680" cy="1065" r="9"/>
+    <circle cx="500" cy="120" r="11"/><circle cx="720" cy="140" r="10"/>
+    <circle cx="260" cy="260" r="10"/><circle cx="950" cy="960" r="12"/>
+  </g>
+  <text x="140" y="1010" fill="#5c7bb0" font-family="sans-serif" font-size="15">外环带：碎石暗带（无碰撞，视觉过渡）</text>
+
+  <!-- Main asteroid ring 600-1800, 15 deg tilt (elliptical projection) -->
+  <ellipse cx="600" cy="600" rx="390" ry="330" fill="none" stroke="#8a6d3d" stroke-width="26" opacity="0.35"/>
+  <ellipse cx="600" cy="600" rx="390" ry="330" fill="none" stroke="#b8924f" stroke-width="2" stroke-dasharray="14 10" opacity="0.9"/>
+  <g fill="#8f7544" stroke="#c9a35f" stroke-width="1.2">
+    <circle cx="210" cy="540" r="17"/><circle cx="250" cy="430" r="13"/>
+    <circle cx="330" cy="330" r="15"/><circle cx="470" cy="280" r="12"/>
+    <circle cx="640" cy="265" r="16"/><circle cx="800" cy="320" r="13"/>
+    <circle cx="930" cy="450" r="18"/><circle cx="975" cy="620" r="13"/>
+    <circle cx="900" cy="780" r="15"/><circle cx="760" cy="890" r="12"/>
+    <circle cx="580" cy="925" r="17"/><circle cx="420" cy="900" r="13"/>
+    <circle cx="280" cy="820" r="14"/><circle cx="205" cy="690" r="12"/>
+  </g>
+  <text x="600" y="1150" fill="#c9a35f" font-family="sans-serif" font-size="16" text-anchor="middle">主陨石环 R=600–1800m（15° 倾角，12 扇区 MultiMesh）</text>
+
+  <!-- Three secondary strongholds, triangle -->
+  <g>
+    <circle cx="600" cy="270" r="30" fill="#1e2d1a" stroke="#77b255" stroke-width="3"/>
+    <text x="600" y="222" fill="#9fd88a" font-family="sans-serif" font-size="16" text-anchor="middle" font-weight="bold">A 船坞龙骨区（顺光）</text>
+    <circle cx="335" cy="760" r="30" fill="#2d1a2a" stroke="#c26fc2" stroke-width="3"/>
+    <text x="335" y="825" fill="#dba3db" font-family="sans-serif" font-size="16" text-anchor="middle" font-weight="bold">B 裂谷巨石区（侧光）</text>
+    <circle cx="865" cy="760" r="30" fill="#2d2030" stroke="#a276d8" stroke-width="3"/>
+    <text x="865" y="825" fill="#c9a6f2" font-family="sans-serif" font-size="16" text-anchor="middle" font-weight="bold">C 护卫舰坟场（逆光）</text>
+    <!-- triangle connecting lines -->
+    <path d="M 620 300 L 850 738 M 580 300 L 350 738 M 365 760 L 835 760" fill="none" stroke="#4a5a80" stroke-width="1.6" stroke-dasharray="3 7"/>
+    <text x="600" y="762" fill="#7fa4d8" font-family="sans-serif" font-size="13" text-anchor="middle">据点间距 ~1700m</text>
+  </g>
+
+  <!-- Core flagship wreck R 0-600 -->
+  <circle cx="600" cy="600" r="130" fill="url(#coreGlow)"/>
+  <circle cx="600" cy="600" r="130" fill="none" stroke="#ff6a3d" stroke-width="2.4" opacity="0.85"/>
+  <!-- two broken hull halves -->
+  <g stroke-width="2" stroke="#ff8f66">
+    <path d="M 520 560 L 590 520 L 620 560 L 585 610 Z" fill="#5a2a1d"/>
+    <path d="M 625 590 L 680 620 L 655 675 L 610 645 Z" fill="#5a2a1d"/>
+  </g>
+  <!-- central rift -->
+  <path d="M 600 540 L 615 600 L 595 660" fill="none" stroke="#ffd0b8" stroke-width="3" stroke-dasharray="6 5"/>
+  <text x="600" y="500" fill="#ffb08f" font-family="sans-serif" font-size="17" text-anchor="middle" font-weight="bold">核心区：断裂旗舰残骸 R=0–600m</text>
+  <text x="600" y="700" fill="#ffb08f" font-family="sans-serif" font-size="14" text-anchor="middle">中央裂谷宽 120m · 室内 CQB · Occluder3D</text>
+
+  <!-- Sun direction indicator -->
+  <g transform="translate(150,150)">
+    <circle r="26" fill="#ffdf80" opacity="0.95"/>
+    <circle r="40" fill="#ffdf80" opacity="0.18"/>
+    <text x="0" y="66" fill="#ffdf80" font-family="sans-serif" font-size="16" text-anchor="middle" font-weight="bold">主光源方向</text>
+    <text x="0" y="86" fill="#e0c060" font-family="sans-serif" font-size="13" text-anchor="middle">俯仰 +20° · 方位固定</text>
+  </g>
+
+  <!-- scale legend -->
+  <g transform="translate(930,1090)">
+    <line x1="0" y1="0" x2="200" y2="0" stroke="#7fa4d8" stroke-width="2"/>
+    <line x1="0" y1="-8" x2="0" y2="8" stroke="#7fa4d8" stroke-width="2"/>
+    <line x1="200" y1="-8" x2="200" y2="8" stroke="#7fa4d8" stroke-width="2"/>
+    <text x="100" y="26" fill="#7fa4d8" font-family="sans-serif" font-size="14" text-anchor="middle">500m</text>
+  </g>
+  <text x="60" y="70" fill="#8ea9d0" font-family="sans-serif" font-size="20" font-weight="bold">俯视平面布局 · 直径 5000m 太空对战地图</text>
+</svg>

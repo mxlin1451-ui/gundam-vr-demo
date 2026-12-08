@@ -1,26 +1,54 @@
 extends RigidBody3D
-## Force-only 6DoF controller; no device input belongs in this script.
+## Force-only 6DoF controller; device input belongs in FlightControlSystem.
 const FlightInput = preload("res://debug_flight/flight_input.gd")
 
 @export var flight_input: FlightInput
 @export var a_max: float = 60.0
 @export var v_max: float = 90.0
-@export var tau_spool: float = 0.15
+@export var sas_enabled: bool = true
 @export var a_brake: float = 80.0
 @export var v_soft: float = 8.0
+@export var tau_spool: float = 0.15
+@export var k_burst: float = 4.0
+@export var tau_burst: float = 0.1
+@export var t_burst: float = 0.2
+@export var E_burst: float = 20.0
+@export var t_dodge_cooldown: float = 0.5
 @export_range(0.0, 0.99) var translation_deadzone: float = 0.1
 @export var translation_exponent: float = 1.5
-@export var boost_acceleration_multiplier: float = 2.0
-@export var boost_speed_multiplier: float = 1.5
 @export var alpha_max: float = 6.0
 @export var alpha_max_brake: float = 14.0
 @export var tau_rot: float = 0.2
+@export var tau_brake: float = 0.1
+@export var energy_capacity: float = 100.0
+@export var cruise_energy_per_second: float = 10.0
 
+var energy: float = 0.0
+var v_burst: float:
+	get:
+		return 2.0 * v_max
 var thrust_command := Vector3.ZERO
 var applied_thrust_local := Vector3.ZERO
-var applied_brake_local := Vector3.ZERO
+var applied_brake_force := Vector3.ZERO
 var applied_angular_acceleration_local := Vector3.ZERO
 var integration_count: int = 0
+var dodge_remaining: float = 0.0
+var dodge_cooldown_remaining: float = 0.0
+var cruise_strength: float = 0.0
+var _dodge_direction := Vector3.ZERO
+var _dodge_held: bool = false
+var _burst_strength: float = 0.0
+
+
+func _ready() -> void:
+	gravity_scale = 0.0
+	can_sleep = false
+	linear_damp_mode = DAMP_MODE_REPLACE
+	angular_damp_mode = DAMP_MODE_REPLACE
+	linear_damp = 0.0
+	angular_damp = 0.0
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
+	energy = maxf(energy_capacity, 0.0)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -28,37 +56,82 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if not is_instance_valid(flight_input):
 		return
 	flight_input.sample_input(state.step)
+	if flight_input.sas_toggle_requested:
+		sas_enabled = not sas_enabled
 	var local_basis := state.transform.basis.orthonormalized()
 	var velocity_local := local_basis.transposed() * state.linear_velocity
-	var raw_input := flight_input.translation_local.limit_length()
-	var magnitude := raw_input.length()
-	var shaped := Vector3.ZERO
-	if magnitude > translation_deadzone:
-		var amount := (magnitude - translation_deadzone) / (1.0 - translation_deadzone)
-		shaped = raw_input.normalized() * pow(amount, translation_exponent)
-	# Exact first-order lag, independent of the physics tick length.
-	thrust_command += (shaped - thrust_command) * (1.0 - exp(-state.step / tau_spool))
-	var boost_amount := clampf(flight_input.boost, 0.0, 1.0)
-	var acceleration_limit := a_max * lerpf(1.0, boost_acceleration_multiplier, boost_amount)
-	var speed_limit := v_max * lerpf(1.0, boost_speed_multiplier, boost_amount)
-	var parallel_speed := velocity_local.dot(thrust_command.normalized())
-	var falloff := maxf(0.0, 1.0 - pow(parallel_speed / speed_limit, 2.0))
-	applied_thrust_local = mass * acceleration_limit * thrust_command * falloff
-	applied_brake_local = Vector3.ZERO
-	if shaped == Vector3.ZERO:
-		applied_brake_local = -mass * a_brake * velocity_local.normalized() * minf(1.0, velocity_local.length() / v_soft)
-	state.apply_central_force(local_basis * (applied_thrust_local + applied_brake_local))
+	_update_dodge(state.step)
+	cruise_strength = clampf(flight_input.boost, 0.0, 1.0) if energy > 0.0 else 0.0
+	energy = maxf(0.0, energy - cruise_strength * maxf(cruise_energy_per_second, 0.0) * state.step)
+	if energy <= 0.0:
+		cruise_strength = 0.0
+		flight_input.cancel_cruise()
+	var dodging := dodge_remaining > 0.0
+	if dodging:
+		_burst_strength += (1.0 - _burst_strength) * (1.0 - exp(-state.step / maxf(tau_burst, 0.0001)))
+		thrust_command = _dodge_direction * _burst_strength
+		var acceleration := maxf(k_burst * a_max, 0.0) * _burst_strength
+		# Limit the force for this step rather than clamping velocity after integration.
+		var available_acceleration := maxf(0.0, v_burst - velocity_local.dot(_dodge_direction)) / state.step
+		applied_thrust_local = mass * _dodge_direction * minf(acceleration, available_acceleration)
+	else:
+		var shaped := _shape_translation(flight_input.translation_local)
+		thrust_command += (shaped - thrust_command) * (1.0 - exp(-state.step / maxf(tau_spool, 0.0001)))
+		# Cruise changes only the speed ceiling; its intensity controls energy use.
+		var speed_limit := maxf(v_max, 0.0001) * (2.0 if cruise_strength > 0.0 else 1.0)
+		var parallel_speed := velocity_local.dot(thrust_command.normalized())
+		var falloff := 1.0 - pow(clampf(parallel_speed / speed_limit, 0.0, 1.0), 2.0)
+		applied_thrust_local = mass * a_max * thrust_command * falloff
+	state.apply_central_force(local_basis * applied_thrust_local)
+	var speed := state.linear_velocity.length()
+	var free_velocity := velocity_local
+	# Compare at Vector3 precision so an input exactly on the deadzone stays idle.
+	var input_deadzone := Vector3.ONE * translation_deadzone
+	# Input presence is measured before normalization and thrust shaping.
+	for axis in 3:
+		if absf(flight_input.translation_raw_local[axis]) > input_deadzone[axis] or (dodging and not is_zero_approx(_dodge_direction[axis])):
+			free_velocity[axis] = 0.0
+	var brake_speed := free_velocity.length() if sas_enabled else maxf(speed - v_max, 0.0)
+	applied_brake_force = local_basis * (-mass * maxf(a_brake, 0.0) * free_velocity.normalized() * minf(1.0, brake_speed / maxf(v_soft, 0.0001)))
+	state.apply_central_force(applied_brake_force)
 
 	var omega_local := local_basis.transposed() * state.angular_velocity
 	var target := flight_input.target_angular_velocity
-	var error_response := (target - omega_local) / tau_rot
-	# Each released axis uses the stronger attitude braking limit.
-	var limits := Vector3(
-		alpha_max_brake if is_zero_approx(target.x) else alpha_max,
-		alpha_max_brake if is_zero_approx(target.y) else alpha_max,
-		alpha_max_brake if is_zero_approx(target.z) else alpha_max
-	)
-	applied_angular_acceleration_local = error_response.clamp(-limits, limits)
-	# Godot exposes the world inverse inertia tensor; invert it to obtain I * alpha.
-	var inertia_world := state.inverse_inertia_tensor.inverse()
-	state.apply_torque(inertia_world * (local_basis * applied_angular_acceleration_local))
+	for axis in 3:
+		var braking := (axis == 2 and not flight_input.attitude_clutch) or is_zero_approx(target[axis]) or absf(target[axis]) < absf(omega_local[axis])
+		var limit := alpha_max_brake if braking else alpha_max
+		var response := tau_brake if braking else tau_rot
+		applied_angular_acceleration_local[axis] = clampf((target[axis] - omega_local[axis]) / maxf(response, 0.0001), -limit, limit)
+	# Diagonal approximation of inertia in body axes, independent of world attitude.
+	var inertia_local := local_basis.transposed() * state.inverse_inertia_tensor.inverse() * local_basis
+	var inertia_diagonal := Vector3(inertia_local.x.x, inertia_local.y.y, inertia_local.z.z)
+	state.apply_torque(local_basis * (inertia_diagonal * applied_angular_acceleration_local))
+
+
+func _shape_translation(raw: Vector3) -> Vector3:
+	var shaped := raw.limit_length()
+	for axis in 3:
+		var amount := maxf(0.0, (absf(shaped[axis]) - translation_deadzone) / (1.0 - translation_deadzone))
+		shaped[axis] = signf(shaped[axis]) * pow(amount, translation_exponent)
+	return shaped
+
+
+func _update_dodge(delta: float) -> void:
+	if dodge_remaining > 0.0:
+		dodge_remaining = maxf(0.0, dodge_remaining - delta)
+		if dodge_remaining <= 0.000001:
+			dodge_remaining = 0.0
+			dodge_cooldown_remaining = maxf(0.0, t_dodge_cooldown)
+			# Burst thrust ends immediately, without a normal-spool tail.
+			thrust_command = Vector3.ZERO
+			_burst_strength = 0.0
+	else:
+		dodge_cooldown_remaining = maxf(0.0, dodge_cooldown_remaining - delta)
+	var requested := not flight_input.dodge.is_zero_approx()
+	var cost := maxf(E_burst, 0.0)
+	if requested and not _dodge_held and dodge_remaining <= 0.0 and dodge_cooldown_remaining <= 0.000001 and energy >= cost and t_burst > 0.0:
+		_dodge_direction = Vector3(flight_input.dodge.x, 0.0, -flight_input.dodge.y).normalized()
+		dodge_remaining = t_burst
+		_burst_strength = 0.0
+		energy = maxf(0.0, energy - cost)
+	_dodge_held = requested

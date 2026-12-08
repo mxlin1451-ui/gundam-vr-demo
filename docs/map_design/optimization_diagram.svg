@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680">
+  <rect width="1200" height="680" fill="#080d16"/>
+  <text x="40" y="44" fill="#8ea9d0" font-family="sans-serif" font-size="22" font-weight="bold">Godot Forward Mobile 专项优化原理图</text>
+
+  <!-- Panel 1: Sector MultiMesh -->
+  <g transform="translate(40,75)">
+    <rect width="540" height="270" rx="10" fill="#101a2c" stroke="#2c446e" stroke-width="1.5"/>
+    <text x="20" y="34" fill="#e8d094" font-family="sans-serif" font-size="17" font-weight="bold">1. 12 扇区 MultiMesh 空间剔除</text>
+    <text x="20" y="56" fill="#8ba3c7" font-family="sans-serif" font-size="13">拆分 4500 颗陨石为 12 个扇区，避免全局 AABB 导致视锥剔除失效</text>
+    <!-- ring sectors -->
+    <g transform="translate(270,175)">
+      <circle r="78" fill="none" stroke="#3c4c6b" stroke-width="26"/>
+      <!-- visible 3 sectors highlighted -->
+      <path d="M 0 -78 A 78 78 0 0 1 78 0" fill="none" stroke="#53c987" stroke-width="26"/>
+      <path d="M -55 -55 A 78 78 0 0 1 0 -78" fill="none" stroke="#53c987" stroke-width="26"/>
+      <!-- camera frustum -->
+      <polygon points="0,0 -70,-105 90,-105" fill="#53c987" fill-opacity="0.16" stroke="#53c987" stroke-width="1.5"/>
+      <circle r="6" fill="#ffdf80"/>
+      <text x="0" y="24" fill="#ffdf80" font-family="sans-serif" font-size="12" text-anchor="middle">玩家</text>
+      <text x="135" y="-50" fill="#53c987" font-family="sans-serif" font-size="13">仅渲染视锥内扇区</text>
+      <text x="135" y="-30" fill="#53c987" font-family="sans-serif" font-size="13">≤ 1200m 可见</text>
+      <text x="-155" y="45" fill="#7080a0" font-family="sans-serif" font-size="13" text-anchor="middle">背面扇区</text>
+      <text x="-155" y="63" fill="#7080a0" font-family="sans-serif" font-size="13" text-anchor="middle">整块零开销丢弃</text>
+    </g>
+  </g>
+
+  <!-- Panel 2: Shadow 2-split -->
+  <g transform="translate(620,75)">
+    <rect width="540" height="270" rx="10" fill="#101a2c" stroke="#2c446e" stroke-width="1.5"/>
+    <text x="20" y="34" fill="#ffae70" font-family="sans-serif" font-size="17" font-weight="bold">2. 平行光 2 级联近距阴影裁剪</text>
+    <text x="20" y="56" fill="#8ba3c7" font-family="sans-serif" font-size="13">SHADOW_PARALLEL_2_SPLITS + max_distance = 220m，远景全关投影</text>
+    <!-- distance ruler -->
+    <g transform="translate(40,150)">
+      <rect x="0" y="0" width="90" height="36" fill="#ff6a3d" fill-opacity="0.55" stroke="#ff8f66"/>
+      <rect x="90" y="0" width="110" height="36" fill="#ffb84d" fill-opacity="0.45" stroke="#ffd280"/>
+      <rect x="200" y="0" width="260" height="36" fill="#1c273b" stroke="#3c4c6b"/>
+      <text x="45" y="23" fill="#fff" font-family="sans-serif" font-size="12" text-anchor="middle">级联 1</text>
+      <text x="145" y="23" fill="#fff" font-family="sans-serif" font-size="12" text-anchor="middle">级联 2</text>
+      <text x="330" y="23" fill="#8ba3c7" font-family="sans-serif" font-size="12" text-anchor="middle">无实时阴影（省 50% 深度绘制）</text>
+      <text x="0" y="58" fill="#8ba3c7" font-family="sans-serif" font-size="12">0m</text>
+      <text x="90" y="58" fill="#8ba3c7" font-family="sans-serif" font-size="12">70m</text>
+      <text x="200" y="58" fill="#ffd280" font-family="sans-serif" font-size="12" font-weight="bold">220m 裁剪线</text>
+      <text x="455" y="58" fill="#8ba3c7" font-family="sans-serif" font-size="12" text-anchor="end">2500m</text>
+    </g>
+  </g>
+
+  <!-- Panel 3: Fake light + Vertex AO -->
+  <g transform="translate(40,375)">
+    <rect width="540" height="270" rx="10" fill="#101a2c" stroke="#2c446e" stroke-width="1.5"/>
+    <text x="20" y="34" fill="#9bc0f0" font-family="sans-serif" font-size="17" font-weight="bold">3. 假光代真光 + 顶点色烘焙 AO</text>
+    <text x="20" y="56" fill="#8ba3c7" font-family="sans-serif" font-size="13">无全屏 Glow、无实时 GI，靠离线 AO 与几何假光锥实现弱光层次</text>
+    <g transform="translate(30,90)" font-family="sans-serif" font-size="13">
+      <rect x="0" y="0" width="145" height="145" rx="6" fill="#182640" stroke="#47669c"/>
+      <text x="72" y="28" fill="#c7dcf7" text-anchor="middle" font-weight="bold">环境底光</text>
+      <text x="72" y="58" fill="#8ba3c7" text-anchor="middle">天空盒冷蓝环境光</text>
+      <text x="72" y="80" fill="#8ba3c7" text-anchor="middle">ReflectionProbe</text>
+      <text x="72" y="102" fill="#53c987" text-anchor="middle">UPDATE_ONCE</text>
+      <text x="72" y="124" fill="#53c987" text-anchor="middle">零每帧开销</text>
+
+      <rect x="165" y="0" width="145" height="145" rx="6" fill="#182640" stroke="#47669c"/>
+      <text x="237" y="28" fill="#c7dcf7" text-anchor="middle" font-weight="bold">顶点色 AO</text>
+      <text x="237" y="58" fill="#8ba3c7" text-anchor="middle">Blender 烘焙夹角</text>
+      <text x="237" y="80" fill="#8ba3c7" text-anchor="middle">写入 COLOR.r</text>
+      <text x="237" y="102" fill="#53c987" text-anchor="middle">零额外采样</text>
+      <text x="237" y="124" fill="#53c987" text-anchor="middle">压暗装甲缝隙</text>
+
+      <rect x="330" y="0" width="145" height="145" rx="6" fill="#182640" stroke="#47669c"/>
+      <text x="402" y="28" fill="#c7dcf7" text-anchor="middle" font-weight="bold">假光锥 + 少点光</text>
+      <text x="402" y="58" fill="#8ba3c7" text-anchor="middle">blend_add 渐变锥</text>
+      <text x="402" y="80" fill="#8ba3c7" text-anchor="middle">Unshaded 自发光</text>
+      <text x="402" y="102" fill="#ffd280" text-anchor="middle">≤4 盏无阴影点光</text>
+      <text x="402" y="124" fill="#ffd280" text-anchor="middle">250m 距离淡出</text>
+    </g>
+  </g>
+
+  <!-- Panel 4: Occlusion + Following Dust Box -->
+  <g transform="translate(620,375)">
+    <rect width="540" height="270" rx="10" fill="#101a2c" stroke="#2c446e" stroke-width="1.5"/>
+    <text x="20" y="34" fill="#c9a6f2" font-family="sans-serif" font-size="17" font-weight="bold">4. 室内遮挡剔除 + 随身微尘盒</text>
+    <text x="20" y="56" fill="#8ba3c7" font-family="sans-serif" font-size="13">旗舰内部挂 Occluder3D 剔除外部；80m 随身粒子盒解决飞行速度感</text>
+    <!-- Occluder diagram -->
+    <g transform="translate(35,95)">
+      <rect x="0" y="10" width="210" height="125" rx="6" fill="#1b1429" stroke="#805bb5"/>
+      <text x="105" y="34" fill="#d9c2f7" font-family="sans-serif" font-size="13" text-anchor="middle" font-weight="bold">旗舰室内 Occluder3D</text>
+      <rect x="28" y="52" width="154" height="60" fill="#3a2018" stroke="#ff8f66" stroke-width="2"/>
+      <circle cx="80" cy="82" r="5" fill="#ffdf80"/>
+      <text x="105" y="103" fill="#ffb08f" font-family="sans-serif" font-size="11" text-anchor="middle">舱壁遮挡 → 剔除外部陨石带</text>
+
+      <rect x="245" y="10" width="225" height="125" rx="6" fill="#13252c" stroke="#47a1b5"/>
+      <text x="357" y="34" fill="#a2e2f0" font-family="sans-serif" font-size="13" text-anchor="middle" font-weight="bold">80m³ 随身微尘盒</text>
+      <rect x="302" y="48" width="110" height="64" fill="none" stroke="#47a1b5" stroke-dasharray="4 3"/>
+      <circle cx="357" cy="80" r="5" fill="#ffdf80"/>
+      <line x1="316" y1="62" x2="332" y2="62" stroke="#a2e2f0" stroke-width="1.5"/>
+      <line x1="382" y1="95" x2="400" y2="95" stroke="#a2e2f0" stroke-width="1.5"/>
+      <line x1="322" y1="98" x2="338" y2="98" stroke="#a2e2f0" stroke-width="1.5"/>
+      <text x="357" y="127" fill="#a2e2f0" font-family="sans-serif" font-size="11" text-anchor="middle">仅 180 粒子 · 跟随平移不旋转</text>
+    </g>
+  </g>
+</svg>

@@ -2,7 +2,7 @@
 
 flight_input.gd 由 flight_body.gd 每个物理步调用一次 sample_input(delta)。父节点是座舱刚体 FlightBody，左右控制器由场景导出引用接入。
 
-- 桌面：debug_flight_input.gd 通过 InputMap 读取 WASD、Space/C、Shift、鼠标左右键、方向键左右。
+- 桌面：debug_flight_input.gd 通过 InputMap 读取 WASD、Space/C、Shift、鼠标左右键、方向键左右、Ctrl（持盾，调试）。
 - XR：通过 OpenXR Action Map 读取同名逻辑动作。保留原有 XR Tools 动作、Pose 和 haptic；新增游戏动作沿用各 profile 支持的物理路径。纯手追踪没有摇杆和 X/Y，不能提供完整飞控。
 - XR 会话启用后不混入桌面输入。会话失焦或对应手失追踪时清空指令，桌面窗口失焦也清空指令。
 - 左 Grip 按下记录局部朝向，使用 5° 死区、40° 饱和、平方曲线。松开或失追踪停止转向，恢复后须先松开再握下。Grip 有 0.6/0.4 滞回阈值。
@@ -18,6 +18,14 @@ right_hand_local_velocity 由座舱局部位置差分得到，首次追踪和恢
 重新校准座舱时调用 reset_tracking()，清空历史，避免校准跳变成为转向或挥动。
 
 平移死区和幂曲线仍由 flight_body.gd 处理。Boost 能量、SAS 漂移开关及飞控参数调校不属于本次输入接入。
+
+## 巡航与武装状态
+
+- 巡航：前向（左摇杆 ≥0.95，松开滞回至低于 0.8；桌面 W）**双击**切换 `cruising`。两次按下间隔不超过 `cruise_double_tap_window`（0.35 s）即切换；按住不算双击。巡航不再依赖按住，松杆不退出，能量耗尽或失追踪时取消。`thruster_boost` 仍是独立的原始加力，与巡航取最大值。
+- 持盾：`shield` 模拟量，XR 为左扳机，桌面为 Ctrl。
+- `motion_states.gd` 挂在 `FlightControlSystem` 下，只读飞控数值，输出移动层（normal/cruising）与武装层两个槽：右槽 rifle/saber，左槽 none/shield。两槽与移动层互不约束，持盾时仍可开火。状态变化通过 `state_changed` 信号输出。巡航当前只输出状态，不接入动画、姿态或特效。
+- 本阶段只有状态接口。持盾动作、持剑姿态与护盾耐久均未接入，代码中以 `TODO(animation)`、`TODO(shield)`、`TODO(saber)` 标注，后续在对应位置接入。
+- 光剑开启时 `fire_primary` 会被清零，因此右槽为 saber 时步枪无法开火；这一屏蔽在飞控层完成，武器不需要重复判断。
 
 ## 验证
 

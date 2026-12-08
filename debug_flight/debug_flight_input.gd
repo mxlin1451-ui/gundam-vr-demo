@@ -1,30 +1,33 @@
 extends "res://debug_flight/flight_input.gd"
-## Desktop adapter maps only buttons and sticks. No keyboard/mouse pose simulation.
+## Desktop adapter injects only logical flight actions, never a pose.
 var synthetic_enabled: bool = false
-var _synthetic_translation := Vector3.ZERO
-var _synthetic_deflection := Vector3.ZERO
-var _synthetic_boost: float = 0.0
+var _injected_actions: Dictionary = {}
 
 
-func inject_controls(local_translation: Vector3, deflection_degrees: Vector3, boost_value: float = 0.0) -> void:
-	# Numerical tests only; never connected to keyboard or mouse events.
+func inject_actions(values: Dictionary) -> void:
 	synthetic_enabled = true
-	_synthetic_translation = local_translation
-	_synthetic_deflection = deflection_degrees
-	_synthetic_boost = boost_value
+	_injected_actions.clear()
+	for action in [&"move_horizontal", &"pitch_yaw", &"heave", &"thruster_boost", &"dodge_click", &"dodge_tap", &"sas_toggle", &"shield"]:
+		if values.has(action):
+			_injected_actions[action] = values[action]
 
 
 func _sample_desktop(_delta: float) -> void:
 	if synthetic_enabled:
-		translation_local = _synthetic_translation.limit_length()
-		boost = clampf(_synthetic_boost, 0.0, 1.0)
-		target_angular_velocity = Vector3(_angular_rate(_synthetic_deflection.x), _angular_rate(_synthetic_deflection.y), _angular_rate(_synthetic_deflection.z))
+		actions.merge(_injected_actions, true)
 		return
 	if not DisplayServer.window_is_focused():
+		_cancel_action_sequences()
 		return
-	var move := Input.get_vector("move_left", "move_right", "move_forward", "move_backward", 0.0)
-	translation_local = Vector3(move.x, Input.get_axis("move_down", "move_up"), move.y).limit_length()
-	boost = Input.get_action_strength("thruster_boost")
+	fire_primary = Input.get_action_strength("fire_primary")
+	calibrate_confirm = fire_primary >= 0.5
 	saber_stance = Input.get_action_strength("saber_stance")
-	fire_primary = Input.get_action_strength("fire_primary") if saber_stance < 0.5 else 0.0
-	target_switch = Vector2(Input.get_axis("target_previous", "target_next"), 0.0)
+	if saber_stance >= 0.5: fire_primary = 0.0
+	actions[&"shield"] = Input.get_action_strength("debug_shield")
+	var move := Input.get_vector("move_left", "move_right", "move_backward", "move_forward", 0.0)
+	actions[&"move_horizontal"] = move
+	actions[&"pitch_yaw"] = Vector2(Input.get_axis("yaw_left", "yaw_right"), Input.get_axis("pitch_down", "pitch_up")).limit_length()
+	actions[&"heave"] = Input.get_axis("move_down", "move_up")
+	actions[&"thruster_boost"] = Input.get_action_strength("thruster_boost")
+	actions[&"dodge_click"] = Input.is_action_pressed("debug_dodge")
+	actions[&"sas_toggle"] = Input.is_action_pressed("sas_toggle")

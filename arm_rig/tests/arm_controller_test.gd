@@ -13,10 +13,23 @@ func check(ok: bool, description: String) -> void:
 func _run() -> void:
 	var rig = Rig.instantiate()
 	root.add_child(rig)
-	var model = load("res://Model/柯西高达.fbx").instantiate()
+	var model = load("res://Model/arms.glb").instantiate()
 	var source: Skeleton3D = model.find_child("Skeleton3D", true, false)
 	check(rig.skeleton.get_bone_count() == source.get_bone_count(), "bone counts source=%d rig=%d" % [source.get_bone_count(), rig.skeleton.get_bone_count()])
 	check(rig.arm_mesh.skin == source.get_node("arm").skin and rig.arm_mesh.mesh == source.get_node("arm").mesh, "original whole mesh and original skin retained; binds=%d" % rig.arm_mesh.skin.get_bind_count())
+	check(rig.skeleton.get_bone_count() == 58, "trimmed skeleton has 58 bones")
+	for pair in [["riflea", rig.rifle_mesh], ["shielda", rig.shield_mesh]]:
+		var original: MeshInstance3D = source.get_node(pair[0])
+		var retained: MeshInstance3D = pair[1]
+		check(retained.mesh == original.mesh and retained.skin == original.skin, "original weapon mesh and skin retained: " + pair[0])
+	for side in ["L", "R"]:
+		check(rig.skeleton.find_bone("forearm" + side) == -1, "merged helper removed: " + side)
+		var missile: int = rig.skeleton.find_bone("elbow" + side + "_missile1")
+		check(rig.skeleton.get_bone_parent(missile) == rig.skeleton.find_bone("ValveBiped.Bip01_" + side + "_Forearm"), "missile follows merged forearm: " + side)
+	var weapon: int = rig.skeleton.find_bone("weaponR")
+	var shield: int = rig.skeleton.find_bone("elbowL_shield")
+	var weapon_rest: Transform3D = rig.skeleton.get_bone_rest(weapon)
+	var shield_rest: Transform3D = rig.skeleton.get_bone_rest(shield)
 	var passive_count := 0
 	var passive_ok := true
 	for bone in source.get_bone_count():
@@ -40,6 +53,19 @@ func _run() -> void:
 	rig.set_targets(far, Transform3D(Basis.IDENTITY, rig.right_shoulder + Vector3(-0.1, -0.2, -2.0)))
 	var actual: Vector3 = rig.get_hand_pose(true).origin - rig.left_shoulder
 	check(absf(actual.length() - rig.arm_length_m * rig.reach_max_ratio) < 0.0001, "far distance=%.9fm expected=%.9fm direction_error=%.9fdeg" % [actual.length(), rig.arm_length_m * rig.reach_max_ratio, rad_to_deg(actual.angle_to(far.origin - rig.left_shoulder))])
+	# The static rest pose must scale with arm_length_m instead of folding in place.
+	rig.reset_to_rest()
+	var default_offset: Vector3 = rig.get_hand_pose(true).origin - rig.left_shoulder
+	var default_elbow: float = rig.arms[0].elbow_degrees
+	rig.arm_length_m = 1.3
+	rig._build_rig()
+	rig.reset_to_rest()
+	var scaled_offset: Vector3 = rig.get_hand_pose(true).origin - rig.left_shoulder
+	var scaled_elbow: float = rig.arms[0].elbow_degrees
+	rig.arm_length_m = 0.65
+	rig._build_rig()
+	rig.reset_to_rest()
+	check(scaled_offset.is_equal_approx(default_offset * 2.0) and absf(scaled_elbow - default_elbow) < 0.001, "rest pose scales with arm length: offset=%.6fm vs %.6fm elbow=%.6fdeg vs %.6fdeg" % [scaled_offset.length(), default_offset.length() * 2.0, scaled_elbow, default_elbow])
 	var min_angle := INF
 	var max_angle := -INF
 	var min_distance := INF
@@ -82,11 +108,12 @@ func _run() -> void:
 	var target_position: Vector3 = rig.left_shoulder + Vector3(-0.08, -0.15, -0.45)
 	rig.set_targets(Transform3D(Basis.IDENTITY, target_position), Transform3D(Basis.IDENTITY, rig.right_shoulder + Vector3(0.08,-0.15,-0.45)))
 	var neutral: Basis = rig.arms[0].neutral_basis
+	var hand_frame: Basis = rig.arms[0].hand_correction * rig.arms[0].hand_roll
 	var measured_twists: Array[float] = []
 	for degrees in [-180.0,-150.0,-135.0,-120.0,-90.0,-45.0,0.0,45.0,90.0,120.0,135.0,150.0,180.0]:
 		var target := Transform3D(neutral * Basis(Vector3.FORWARD, deg_to_rad(degrees)), target_position)
 		rig.set_targets(target, rig.raw_right_pose)
-		var actual_basis: Basis = rig.get_hand_pose(true).basis.orthonormalized() * rig.arms[0].hand_correction.inverse()
+		var actual_basis: Basis = rig.get_hand_pose(true).basis.orthonormalized() * hand_frame.inverse()
 		var measured := -rad_to_deg((neutral.inverse() * actual_basis).get_euler().z)
 		measured_twists.append(measured)
 		print("TWIST requested=%.1f solved=%.6f measured=%.6f" % [degrees,rig.arms[0].twist_degrees,measured])
@@ -100,11 +127,65 @@ func _run() -> void:
 		for degrees in [-100.0,-70.0,-40.0,0.0,40.0,70.0,100.0]:
 			var target := Transform3D(neutral * Basis(axis,deg_to_rad(degrees)),target_position)
 			rig.set_targets(target,rig.raw_right_pose)
-			var hand_basis: Basis = rig.get_hand_pose(true).basis.orthonormalized() * rig.arms[0].hand_correction.inverse()
+			var hand_basis: Basis = rig.get_hand_pose(true).basis.orthonormalized() * hand_frame.inverse()
 			var relative: Basis = (neutral * Basis(Vector3.FORWARD,deg_to_rad(rig.arms[0].twist_degrees))).inverse() * hand_basis
 			var wrist_angles := relative.get_euler(EULER_ORDER_YXZ) * 180.0 / PI
 			check(absf(wrist_angles.x) <= 70.001 and absf(wrist_angles.y) <= 40.001 and absf(wrist_angles.z) < 0.001, "wrist axis=%s input=%.1f actual=%s no wrist roll" % [axis,degrees,wrist_angles])
 	rig.reset_to_rest()
+	# A model-neutral offset must move both skin frames without consuming the
+	# controller-relative range, even when the total crosses the Euler +/-180 seam.
+	var saved_min: float = rig.twist_min_degrees
+	var saved_max: float = rig.twist_max_degrees
+	var saved_soft: float = rig.soft_limit_fraction
+	rig.twist_min_degrees = -30.0
+	rig.twist_max_degrees = 60.0
+	rig.soft_limit_fraction = 0.0
+	for model_neutral in [45.0, 170.0, -170.0]:
+		rig.twist_neutral_degrees = model_neutral
+		for requested in [-80.0, -30.0, 0.0, 60.0, 100.0]:
+			var relative_degrees := clampf(requested, -30.0, 60.0)
+			for index in 2:
+				var arm: Dictionary = rig.arms[index]
+				var pos: Vector3 = arm.shoulder + Vector3(0.0, -0.15, -0.45)
+				rig._solve(arm, Transform3D(Basis.IDENTITY, pos))
+				var input_neutral: Basis = arm.neutral_basis
+				var input := Transform3D(input_neutral * Basis(Vector3.FORWARD, deg_to_rad(requested)), pos)
+				rig._solve(arm, input)
+				var total: float = model_neutral * float(arm.side_sign) + relative_degrees
+				var expected_frame := input_neutral * Basis(Vector3.FORWARD, deg_to_rad(total))
+				var fore_frame: Basis = rig._model_to_cockpit * rig.skeleton.get_bone_global_pose(arm.fore).basis * arm.fore_correction.inverse()
+				var actual_hand: Basis = rig.get_hand_pose(index == 0).basis * (arm.hand_correction * arm.hand_roll).inverse()
+				check(fore_frame.is_equal_approx(expected_frame) and actual_hand.is_equal_approx(expected_frame), "neutral %.0f side %d input %.0f aligns forearm and hand" % [model_neutral,index,requested])
+				check(absf(arm.twist_degrees - relative_degrees) < 0.001 and absf(arm.twist_total_degrees - total) < 0.001, "relative limits preserve neutral offset")
+	# Editor rest uses the same output-neutral offset, without moving joints.
+	rig.reset_to_rest()
+	var neutral_rest: Transform3D = rig.get_hand_pose(true)
+	rig.twist_neutral_degrees = 0.0
+	rig.reset_to_rest()
+	var zero_rest: Transform3D = rig.get_hand_pose(true)
+	check(neutral_rest.origin.is_equal_approx(zero_rest.origin) and not neutral_rest.basis.is_equal_approx(zero_rest.basis), "neutral changes rest orientation without moving wrist")
+	rig.twist_neutral_degrees = -170.0
+	# The defaults writer must include the new neutral parameter without touching disk.
+	var rewritten: String = rig._source_with_defaults(rig.get_script().source_code)
+	check("var twist_neutral_degrees: float = -170.0:" in rewritten, "neutral angle participates in script-default serialization")
+	rig.twist_neutral_degrees = 0.0
+	rig.twist_min_degrees = saved_min
+	rig.twist_max_degrees = saved_max
+	rig.soft_limit_fraction = saved_soft
+	rig.reset_to_rest()
+	# Hand base direction: fingers along the controller's -Z, palm turned toward the body midline.
+	rig.set_targets(Transform3D(Basis.IDENTITY, rig.left_shoulder + Vector3(0.0, -0.25, -0.45)), Transform3D(Basis.IDENTITY, rig.right_shoulder + Vector3(0.0, -0.25, -0.45)))
+	for left in [true, false]:
+		var grip: Basis = rig.get_hand_pose(left).basis
+		var fingers: Vector3 = grip.x.normalized()
+		var palm: Vector3 = -grip.y.normalized()
+		var inward := Vector3.RIGHT if left else Vector3.LEFT
+		print("HAND %s fingers=%s palm=%s" % ["L" if left else "R", str(fingers), str(palm)])
+		check(fingers.dot(Vector3.FORWARD) > 0.99 and palm.dot(inward) > 0.99, "hand %s faces -Z with palm inward" % ["L" if left else "R"])
+	rig.reset_to_rest()
+	check(rig.skeleton.get_bone_parent(weapon) == rig.arms[1].hand, "rifle follows right hand")
+	check(rig.skeleton.get_bone_parent(shield) == rig.arms[0].fore, "shield follows merged left forearm")
+	check(rig.skeleton.get_bone_pose(weapon).is_equal_approx(weapon_rest) and rig.skeleton.get_bone_pose(shield).is_equal_approx(shield_rest), "weapon attachments keep local rest through IK scans")
 	var rest: Transform3D = rig.get_hand_pose(true)
 	await process_frame
 	await process_frame

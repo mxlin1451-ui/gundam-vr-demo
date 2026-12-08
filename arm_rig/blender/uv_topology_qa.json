@@ -1,0 +1,146 @@
+{
+  "qa": {
+    "ok": true,
+    "pass": true,
+    "errors": [],
+    "warnings": [
+      "arm: duplicate verts=77 loose verts=0",
+      "shielda: duplicate verts=198 loose verts=0",
+      "hidden back-to-back faces: arm (916 pairs) - delete to save tris",
+      "hidden back-to-back faces: shielda (42 pairs) - delete to save tris",
+      "hidden back-to-back faces: arm<->riflea (16 pairs) - delete to save tris",
+      "hidden back-to-back faces: riflea (6 pairs) - delete to save tris",
+      "asset lowest point z=0.2741 (not resting on ground plane z=0)"
+    ],
+    "ground_z": 0.2741,
+    "zfighting": [],
+    "floating": [],
+    "back_to_back": [
+      {
+        "where": "arm",
+        "tri_pairs": 916
+      },
+      {
+        "where": "shielda",
+        "tri_pairs": 42
+      },
+      {
+        "where": "arm<->riflea",
+        "tri_pairs": 16
+      },
+      {
+        "where": "riflea",
+        "tri_pairs": 6
+      }
+    ],
+    "enclosed": [],
+    "objects": {
+      "arm": {
+        "verts": 4963,
+        "faces": 9278,
+        "tris": 9278,
+        "ngons": 0,
+        "boundary_edges": 178,
+        "nonmanifold_edges": 0,
+        "wire_edges": 0,
+        "loose_verts": 0,
+        "degenerate_faces": 0,
+        "zero_length_edges": 0,
+        "inconsistent_normals_edges": 0,
+        "duplicate_verts": 77,
+        "islands": 128,
+        "inside_out_islands": 0,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "materials": 1,
+        "unweighted_verts": 0,
+        "verts_over_4_influences": 0,
+        "uv_maps": 1,
+        "uv_oob_pct": 0.0,
+        "uv_zero_area_faces": 0,
+        "uv_overlap_pct": 0.24,
+        "uv_coverage_pct": 25.9
+      },
+      "riflea": {
+        "verts": 1132,
+        "faces": 2012,
+        "tris": 2012,
+        "ngons": 0,
+        "boundary_edges": 214,
+        "nonmanifold_edges": 0,
+        "wire_edges": 0,
+        "loose_verts": 0,
+        "degenerate_faces": 0,
+        "zero_length_edges": 0,
+        "inconsistent_normals_edges": 0,
+        "duplicate_verts": 0,
+        "islands": 18,
+        "inside_out_islands": 0,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "materials": 2,
+        "unweighted_verts": 0,
+        "verts_over_4_influences": 0,
+        "uv_maps": 1,
+        "uv_oob_pct": 0.0,
+        "uv_zero_area_faces": 0,
+        "uv_overlap_pct": 0.0,
+        "uv_coverage_pct": 46.6
+      },
+      "shielda": {
+        "verts": 2015,
+        "faces": 3252,
+        "tris": 3252,
+        "ngons": 0,
+        "boundary_edges": 670,
+        "nonmanifold_edges": 0,
+        "wire_edges": 0,
+        "loose_verts": 0,
+        "degenerate_faces": 0,
+        "zero_length_edges": 0,
+        "inconsistent_normals_edges": 0,
+        "duplicate_verts": 198,
+        "islands": 75,
+        "inside_out_islands": 0,
+        "scale": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "materials": 1,
+        "unweighted_verts": 0,
+        "verts_over_4_influences": 0,
+        "uv_maps": 1,
+        "uv_oob_pct": 0.0,
+        "uv_zero_area_faces": 0,
+        "uv_overlap_pct": 0.37,
+        "uv_coverage_pct": 49.0
+      }
+    }
+  },
+  "deformation": [
+    {
+      "bone": "ValveBiped.Bip01_L_Forearm",
+      "movement": {
+        "arm": 0.3057723950847396,
+        "riflea": 2.5463115409962923e-07,
+        "shielda": 0.48861068445559125
+      }
+    },
+    {
+      "bone": "ValveBiped.Bip01_R_Forearm",
+      "movement": {
+        "arm": 0.3057575357127241,
+        "riflea": 0.3721463233420825,
+        "shielda": 3.998401124775034e-07
+      }
+    }
+  ],
+  "accepted_warnings": "Coincident seam vertices and back-to-back surfaces retained for rigid armour and skin boundaries; elevated origin is intentional for cockpit arms. Armature object scale 0.025 retained to preserve bind coordinates."
+}
