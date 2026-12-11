@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://bl66i8cpqe1im"]
+
+[ext_resource type="PackedScene" uid="uid://cjd3dl8jrsaqc" path="res://Model/Space Station/ion_hurdle_station.glb" id="1_4euy6"]
+
+[node name="SapaceStation" type="Node3D" unique_id=1078653482]
+
+[node name="ion_hurdle_station" parent="." unique_id=1261587777 instance=ExtResource("1_4euy6")]
+transform = Transform3D(400, 0, 0, 0, 400, 0, 0, 0, 400, 0, 0, 0)
+
+[node name="OmniLight3D" type="OmniLight3D" parent="ion_hurdle_station" unique_id=1340890874]
+omni_range = 2500.0
+omni_attenuation = 2.0

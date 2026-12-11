@@ -8,12 +8,17 @@ const AimSettings = preload("res://cockpit/aim_settings.gd")
 const FlightInput = preload("res://debug_flight/flight_input.gd")
 
 @export var flight_input: FlightInput
-@export var aim_settings: AimSettings = preload("res://cockpit/aim_settings.tres")
+@export var aim_settings: AimSettings
 @export var hud_radius: float = 2.0
 @export var radar_range: float = 1000.0
 @export var aim_direction: Vector3 = Vector3.FORWARD
 @export var locked_target_name: StringName = &""
 @export var show_deadzone: bool = true
+@export var melee_range: float = 30.0
+## 机体，用于读取速度（Motion 层）；俯仰与滚转取自 HUD 自身朝向。
+@export var body: RigidBody3D
+@export_group("HUD Layers")
+@export var layers: Array[HudLayer] = []
 @export_group("HUD Art / Transparent Textures")
 @export var center_texture: Texture2D
 @export var reticle_texture: Texture2D
@@ -21,6 +26,7 @@ const FlightInput = preload("res://debug_flight/flight_input.gd")
 @export var roll_texture: Texture2D
 @export var frame_texture: Texture2D
 @export var lock_texture: Texture2D
+@export var melee_lock_texture: Texture2D
 ## 箭头素材默认朝上，运行时旋转指向目标。
 @export var arrow_texture: Texture2D
 @export_group("HUD Art / Size in Metres")
@@ -29,6 +35,7 @@ const FlightInput = preload("res://debug_flight/flight_input.gd")
 @export var roll_size := Vector2(0.6, 0.02)
 @export var frame_size := Vector2(0.12, 0.12)
 @export var lock_size := Vector2(0.2, 0.2)
+@export var melee_lock_size := Vector2(0.2, 0.2)
 @export var arrow_size := Vector2(0.08, 0.14)
 
 var _mats: Dictionary = {}
@@ -39,9 +46,13 @@ var _reticle: MeshInstance3D
 var _deadzone: MeshInstance3D
 var _roll_scale: MeshInstance3D
 var _deadzone_geometry_key := Vector3.ZERO
+var _layer_mats: Array[StandardMaterial3D] = []
+var _layer_frames := PackedInt32Array()
+var _layer_phase := PackedFloat32Array()
 
 
 func _ready() -> void:
+	_resolve_aim_settings()
 	_center = _quad(center_size, &"center", Color.WHITE)
 	_reticle = _quad(reticle_size, &"reticle", Color.WHITE)
 	_roll_scale = _quad(roll_size, &"roll", Color.WHITE)
@@ -50,18 +61,18 @@ func _ready() -> void:
 		add_child(node)
 	_update_art()
 	_place(_center, Vector3.FORWARD)
-	var pitch := deg_to_rad(25.0)
-	_place(_roll_scale, Vector3(0.0, sin(pitch), -cos(pitch)))
+	_update_roll_scale()
+	_build_layers()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_art()
 	_place(_center, Vector3.FORWARD)
-	var pitch := deg_to_rad(25.0)
-	_place(_roll_scale, Vector3(0.0, sin(pitch), -cos(pitch)))
+	_update_roll_scale()
 	_place(_reticle, current_aim_direction())
 	_reticle.visible = reticle_texture != null and (flight_input == null or (flight_input.controls_enabled and flight_input.saber_stance < 0.5))
 	_update_targets()
+	_update_layers(delta)
 
 
 func _update_targets() -> void:
@@ -86,8 +97,11 @@ func _update_targets() -> void:
 			marker.visible = true
 			var frame := marker.get_node("Frame") as Node3D
 			frame.visible = not locked and frame_texture != null
+			var melee := distance <= melee_range
 			var lock := marker.get_node("Lock") as Node3D
-			lock.visible = locked and lock_texture != null
+			lock.visible = locked and not melee and lock_texture != null
+			var melee_lock := marker.get_node("MeleeLock") as Node3D
+			melee_lock.visible = locked and melee and melee_lock_texture != null
 			var label := marker.get_node("Label") as Label3D
 			label.text = "%d m" % roundi(distance)
 		if not inside:
@@ -115,6 +129,9 @@ func _ensure_pool(count: int) -> void:
 		var lock := _quad(lock_size, &"lock", Color.WHITE)
 		lock.name = "Lock"
 		lock.visible = false
+		var melee_lock := _quad(melee_lock_size, &"melee_lock", Color.WHITE)
+		melee_lock.name = "MeleeLock"
+		melee_lock.visible = false
 		var label := Label3D.new()
 		label.name = "Label"
 		label.pixel_size = 0.001
@@ -123,6 +140,7 @@ func _ensure_pool(count: int) -> void:
 		label.modulate = Color(0.65, 0.93, 1.0)
 		marker.add_child(frame)
 		marker.add_child(lock)
+		marker.add_child(melee_lock)
 		marker.add_child(label)
 		add_child(marker)
 		_markers.append(marker)
@@ -160,7 +178,19 @@ func _deadzone_mesh() -> ArrayMesh:
 
 
 func _deadzone_half() -> Vector2:
-	return aim_settings.deadzone_half() if aim_settings != null else Vector2(0.48, 0.3)
+	var settings := _resolve_aim_settings()
+	return settings.deadzone_half() if settings != null else Vector2(0.48, 0.3)
+
+
+## 与飞控共用同一份配置：显式优先，其次跟随 flight_input，最后取素材配置。
+## 结果缓存到字段，保证 HUD 与飞控持有同一实例。
+func _resolve_aim_settings() -> AimSettings:
+	if aim_settings == null and flight_input != null:
+		aim_settings = flight_input.resolve_aim_settings()
+	if aim_settings == null:
+		var source := GameAssets.default_assets()
+		aim_settings = source.aim_settings as AimSettings if source != null else null
+	return aim_settings
 
 
 func _texture_for(key: StringName) -> Texture2D:
@@ -171,6 +201,7 @@ func _texture_for(key: StringName) -> Texture2D:
 		&"roll": return roll_texture
 		&"frame": return frame_texture
 		&"lock": return lock_texture
+		&"melee_lock": return melee_lock_texture
 		&"arrow": return arrow_texture
 	return null
 
@@ -190,6 +221,74 @@ func _update_art() -> void:
 	if _deadzone.mesh == null or geometry_key != _deadzone_geometry_key:
 		_deadzone.mesh = _deadzone_mesh()
 		_deadzone_geometry_key = geometry_key
+
+
+## 滚转刻度：零点始终指向世界上方在座舱中的方向，刻度随机体倾斜转动。
+func _update_roll_scale() -> void:
+	var roll := roll_angle()
+	var pitch := deg_to_rad(25.0)
+	var dir := Basis(Vector3.BACK, roll) * Vector3(0.0, sin(pitch), -cos(pitch))
+	_place(_roll_scale, dir, roll)
+
+
+func roll_angle() -> float:
+	var up := global_basis.inverse() * Vector3.UP
+	return atan2(-up.x, up.y)
+
+
+func _build_layers() -> void:
+	_layer_mats.clear()
+	_layer_frames.resize(layers.size())
+	_layer_phase.resize(layers.size())
+	for i in layers.size():
+		_layer_frames[i] = -1
+		_layer_phase[i] = 0.0
+		var layer: HudLayer = layers[i]
+		if layer == null:
+			_layer_mats.append(null)
+			continue
+		var mat := _material(_layer_tint(layer))
+		mat.cull_mode = layer.cull_mode
+		mat.render_priority = layer.sort_priority
+		if layer.additive:
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		if not layer.frames.is_empty():
+			mat.albedo_texture = layer.frames[0]
+		mat.albedo_color = _layer_tint(layer) if mat.albedo_texture != null else Color(0, 0, 0, 0)
+		var node := MeshInstance3D.new()
+		node.name = layer.layer_name
+		node.mesh = layer.mesh
+		node.material_override = mat
+		add_child(node)
+		_layer_mats.append(mat)
+
+
+func _layer_tint(layer: HudLayer) -> Color:
+	return layer.tint * layer.tint_scale if layer.tinted else layer.tint
+
+
+## 按各层动画类型切换纹理：TIME 按秒、SPEED 按速度累积相位、PITCH 按俯仰角选帧。
+func _update_layers(delta: float) -> void:
+	var speed_ratio := body.linear_velocity.length() * 3.6 / 1000.0 if body != null else 0.0
+	var pitch_deg := rad_to_deg(asin(clampf((-global_basis.z).y, -1.0, 1.0)))
+	for i in layers.size():
+		var layer: HudLayer = layers[i]
+		if layer == null or layer.frames.is_empty():
+			continue
+		var count := layer.frames.size()
+		var frame := 0
+		match layer.animation:
+			HudLayer.Animation.TIME:
+				_layer_phase[i] = fposmod(_layer_phase[i] + delta * layer.frame_rate, count)
+				frame = floori(_layer_phase[i])
+			HudLayer.Animation.SPEED:
+				_layer_phase[i] = fposmod(_layer_phase[i] + delta * layer.frame_rate * speed_ratio, count)
+				frame = floori(_layer_phase[i])
+			HudLayer.Animation.PITCH:
+				frame = HudLayer.pitch_frame(pitch_deg, layer.pitch_cycle_deg, count)
+		if frame != _layer_frames[i]:
+			_layer_frames[i] = frame
+			_layer_mats[i].albedo_texture = layer.frames[frame]
 
 
 func _place(node: Node3D, dir: Vector3, spin: float = 0.0) -> void:

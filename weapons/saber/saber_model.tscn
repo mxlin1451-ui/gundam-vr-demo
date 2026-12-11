@@ -1,6 +1,6 @@
 [gd_scene format=4 uid="uid://bgkbgr1ibq4d3"]
 
-[ext_resource type="Texture2D" uid="uid://jjchrvv8s4vt" path="res://Model/Beam Saber_UVFixed_Beam Saber_hilt.png" id="1_e22by"]
+[ext_resource type="Texture2D" uid="uid://jjchrvv8s4vt" path="res://Model/BeamSaber/Beam Saber_UVFixed_Beam Saber_hilt.png" id="1_e22by"]
 [ext_resource type="Shader" uid="uid://c6bsmiuse41va" path="res://weapons/saber/beam_saber.gdshader" id="2_bnun0"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tpved"]

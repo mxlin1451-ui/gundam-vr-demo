@@ -111,6 +111,11 @@ func _run() -> void:
 	rig.saber_pitch_offset_degrees = saved_offset
 	rig.saber_rotation_gain = saved_gain
 	rig.right_saber = false
+	check(rig.is_weapon_switching(), "weapon switch locks fire and swing")
+	rig.evaluate_pose(0.3)
+	check(rig.is_weapon_switching() and absf(rig.weapon_switch_progress() - 0.6) < 0.001, "switch still locked at 0.3 s")
+	rig.evaluate_pose(0.2)
+	check(not rig.is_weapon_switching(), "switch unlocks after 0.5 s")
 	# Explicit action ownership blocks IK and recoil on the whole connected chain.
 	rig.reset_to_rest()
 	var names := rig.get_chain_bones(false)

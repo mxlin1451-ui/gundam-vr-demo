@@ -80,6 +80,12 @@ func check(value: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+## SAS brake law: saturating a_brake * (1 - exp(-speed / v_soft)) opposing the free-axis velocity.
+func expected_brake(body: MeasuredBody, free: Vector3, brake_speed: float) -> Vector3:
+	if free.is_zero_approx():
+		return Vector3.ZERO
+	return -free.normalized() * body.a_brake * (1.0 - exp(-maxf(brake_speed, 0.0) / body.v_soft))
+
 func at(body: MeasuredBody, seconds: float) -> Dictionary:
 	return body.samples[roundi(seconds * 120.0)]
 
@@ -161,7 +167,7 @@ func _run() -> void:
 	var turn := make_body("turn")
 	var brake := make_body("brake")
 	var decelerate := make_body("decelerate")
-	while coast.elapsed < 12.1:
+	while coast.elapsed < 16.1:
 		await process_frame
 	var speeds := []
 	for seconds in [0.1, 0.5, 1.0, 3.0, 8.0, 10.0, 12.0]:
@@ -172,7 +178,7 @@ func _run() -> void:
 	check(absf(at(coast, 12.0).speed - at(coast, 10.0).speed) < 0.001, "zero damping after spool tail")
 	check(at(coast, 10.0).speed >= at(coast, 8.0).speed, "release never auto brakes")
 	print("EARLY_RELEASE t=1 speed=", at(early, 1.0).speed, " t=3 speed=", at(early, 3.0).speed, " t=12 speed=", at(early, 12.0).speed)
-	check(at(early, 3.0).speed > at(early, 1.0).speed and absf(at(early, 12.0).speed - at(early, 3.0).speed) < 0.001, "coast at submax speed after residual thrust")
+	check(at(early, 3.0).speed > at(early, 1.0).speed and absf(at(early, 12.0).speed - at(early, 8.0).speed) < 0.01, "coast at submax speed after residual thrust tail")
 	print("REVERSE t=0.5 speed=", at(reverse, 0.5).speed, " acceleration=", at(reverse, 0.5).force, " command=", at(reverse, 0.5).c)
 	check(at(reverse, 0.5).speed > 90.0 and absf(at(reverse, 0.5).force / at(reverse, 0.5).c - 60.0) < 0.001, "reverse thrust full above vmax")
 	print("CRUISE t=8 speed=", at(cruise, 8.0).speed, " start acceleration=", at(cruise, 0.0).force, " normal=", at(coast, 0.0).force, " empty t=0.1=", at(empty, 0.1))
@@ -189,25 +195,28 @@ func _run() -> void:
 			release_stop_time = sample.t - 8.0
 			break
 	print("SAS_RELEASE tolerance=0.01 time_after_release=", release_stop_time)
-	check(release_stop_time > 0.0 and release_stop_time < 2.0 and at(sas_full, 12.0).speed < 0.00001, "released axis stops despite residual spool thrust")
+	check(release_stop_time > 0.0 and release_stop_time < 6.0 and at(sas_full, 16.0).speed < 0.0001, "released axis stops despite residual spool thrust")
 	var mixed_stop_time := -1.0
 	for sample in mixed.samples:
 		if Vector2(sample.velocity_local.x, sample.velocity_local.y).length() < 0.01:
 			mixed_stop_time = sample.t
 			break
 	print("MIXED free_axes_stop_time=", mixed_stop_time, " t=3 local_velocity=", at(mixed, 3.0).velocity_local, " rotated=", at(mixed_rotated, 3.0).velocity_local)
-	check(mixed_stop_time > 0.0 and mixed_stop_time < 1.5, "SAS stops idle sway and heave while surge remains held")
+	check(mixed_stop_time > 0.0 and mixed_stop_time < 4.5, "SAS stops idle sway and heave while surge remains held")
 	for body in [mixed, mixed_rotated]:
 		for sample in body.samples:
 			check(absf(sample.brake_local.z) < 0.0001, "no braking along held local surge at any attitude")
-		check(at(body, 3.0).velocity_local.distance_to(Vector3(0, 0, -90)) < 0.0001, "idle axes stop without reducing held surge")
-	check(at(mixed, 0.0).brake_local.is_equal_approx(Vector3(-48, -64, 0)), "free axes share one normalized brake vector")
-	check(at(mixed_soft, 0.0).brake_local.is_equal_approx(Vector3(-30, -40, 0)), "SAS soft braking uses free-axis speed, not total speed")
-	check(at(mixed_overspeed, 0.0).brake_local.is_equal_approx(Vector3(-48, -64, 0)), "SAS-off overspeed uses total speed but brakes only idle axes")
+		check(absf(at(body, 6.0).velocity_local.z + 90.0) < 0.001 and Vector2(at(body, 6.0).velocity_local.x, at(body, 6.0).velocity_local.y).length() < 0.05, "idle axes stop without reducing held surge")
+	var mixed_free := Vector3(mixed.initial_velocity.x, mixed.initial_velocity.y, 0.0)
+	check(at(mixed, 0.0).brake_local.is_equal_approx(expected_brake(mixed, mixed_free, mixed_free.length())), "free axes share one normalized brake vector")
+	var soft_free := Vector3(mixed_soft.initial_velocity.x, mixed_soft.initial_velocity.y, 0.0)
+	check(at(mixed_soft, 0.0).brake_local.is_equal_approx(expected_brake(mixed_soft, soft_free, soft_free.length())), "SAS soft braking uses free-axis speed, not total speed")
+	var over_free := Vector3(mixed_overspeed.initial_velocity.x, mixed_overspeed.initial_velocity.y, 0.0)
+	check(at(mixed_overspeed, 0.0).brake_local.is_equal_approx(expected_brake(mixed_overspeed, over_free, mixed_overspeed.initial_velocity.length() - mixed_overspeed.v_max)), "SAS-off overspeed uses total speed but brakes only idle axes")
 	print("MIXED_OVERSPEED t=3=", at(mixed_overspeed, 3.0).velocity_local, " t=12=", at(mixed_overspeed, 12.0).velocity_local, " speed=", at(mixed_overspeed, 12.0).speed)
-	check(absf(at(mixed_overspeed, 12.0).velocity_local.z + 90.0) < 0.001 and absf(at(mixed_overspeed, 12.0).speed - 90.0) < 0.05, "mixed overspeed approaches vmax without touching driven axis")
+	check(absf(at(mixed_overspeed, 16.0).velocity_local.z + 90.0) < 0.001 and absf(at(mixed_overspeed, 16.0).speed - 90.0) < 0.05, "mixed overspeed approaches vmax without touching driven axis")
 	check(at(raw_axes, 0.0).brake == 0.0 and at(raw_axes, 3.0).brake == 0.0, "raw 0.11 inputs remain active despite normalization and power curve")
-	check(at(deadzone, 0.0).brake > 79.99 and at(deadzone, 3.0).speed < 0.00001, "input exactly at deadzone does not suppress SAS")
+	check(absf(at(deadzone, 0.0).brake - deadzone.a_brake * (1.0 - exp(-deadzone.initial_velocity.length() / deadzone.v_soft))) < 0.01 and at(deadzone, 15.0).speed < 0.00001, "input exactly at deadzone does not suppress SAS")
 	var stop_time := -1.0
 	var cap_time := -1.0
 	for sample in sas_stop.samples:
@@ -220,9 +229,9 @@ func _run() -> void:
 			break
 	print("SAS_STOP from=90 tolerance=0.01 time=", stop_time, " t=3 speed=", at(sas_stop, 3.0).speed, " t=12 speed=", at(sas_stop, 12.0).speed)
 	print("OVERSPEED from=150 target=90 tolerance=0.01 time=", cap_time, " t=3 speed=", at(overspeed, 3.0).speed, " t=12 speed=", at(overspeed, 12.0).speed, " brake=", at(overspeed, 12.0).brake)
-	check(stop_time > 0.0 and stop_time < 2.0 and at(sas_stop, 3.0).speed < 0.00001, "SAS asymptotically stops within numerical tolerance")
-	check(cap_time > 0.0 and cap_time < 1.5, "disabled SAS brakes overspeed back to vmax")
-	check(absf(at(overspeed, 12.0).speed - 90.0) < 0.001 and absf(at(overspeed, 12.0).speed - at(overspeed, 3.0).speed) < 0.001, "overspeed braking does not slow below vmax")
+	check(stop_time > 0.0 and stop_time < 6.0 and at(sas_stop, 15.0).speed < 0.00001, "SAS asymptotically stops within numerical tolerance")
+	check(cap_time > 0.0 and cap_time < 5.0, "disabled SAS brakes overspeed back to vmax")
+	check(absf(at(overspeed, 12.0).speed - 90.0) < 0.001 and at(overspeed, 15.0).speed >= 89.99, "overspeed braking does not slow below vmax")
 	check(at(overspeed, 12.0).brake < 0.001 and at(early, 12.0).brake == 0.0, "braking vanishes at vmax and below with SAS off")
 	check(is_equal_approx(at(cruise, 0.0).force, at(coast, 0.0).force), "cruise does not change amax")
 	check(at(empty, 0.1).energy == 0.0 and at(empty, 0.1).cruise == 0.0, "empty energy exits cruise")
@@ -284,7 +293,7 @@ func _check_dodges(dodges: Dictionary) -> void:
 				settle_time = sample.t - falling.t_burst
 				break
 		print("DODGE_RETURN scenario=", scenario, " burst_end_speed=", at(falling, 0.2).velocity_local.x, " tolerance=0.01 time_after_burst=", settle_time, " t=3 speed=", at(falling, 3.0).velocity_local.x)
-		check(settle_time > 0.0 and settle_time < 2.5 and absf(at(falling, 3.0).velocity_local.x - target) < 0.001, "released burst axis returns to SAS target: " + scenario)
+		check(settle_time > 0.0 and settle_time < 8.0 and absf(at(falling, 15.0).velocity_local.x - target) < 0.001, "released burst axis returns to SAS target: " + scenario)
 	check(absf(at(body, 3.0).velocity_local.x - delta_v) < 0.001, "SAS off preserves burst speed below vmax")
 	check(at(dodges.dodge_insufficient, 0.0).dodge == 0.0 and at(dodges.dodge_insufficient, 0.2).energy == dodges.dodge_insufficient.energy_capacity, "insufficient energy rejects burst without charging")
 	check(at(dodges.dodge_exact_energy, 0.0).dodge > 0.0 and at(dodges.dodge_exact_energy, 0.0).energy == 0.0 and absf(at(dodges.dodge_exact_energy, 0.2).velocity_local.x - delta_v) < 0.001, "exact burst energy pays to zero and completes burst")

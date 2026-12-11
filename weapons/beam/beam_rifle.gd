@@ -40,6 +40,7 @@ func _physics_process(delta: float) -> void:
 ## 可供武器开火事件直接调用。弹道两点为枪口与准星射线上的瞄准点；后座在此转到 ArmRig 局部。
 func try_fire() -> bool:
 	if arm_controller == null or sight == null or _cooldown > 0.0: return false
+	if arm_controller.is_weapon_switching(): return false
 	if flight_input != null and not flight_input.controls_enabled: return false
 	var bolt := _free_bolt()
 	if bolt == null: return false

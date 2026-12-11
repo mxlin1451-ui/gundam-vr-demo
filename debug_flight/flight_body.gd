@@ -6,13 +6,16 @@ const FlightInput = preload("res://debug_flight/flight_input.gd")
 @export var a_max: float = 60.0
 @export var v_max: float = 90.0
 @export var sas_enabled: bool = true
-@export var a_brake: float = 80.0
+@export var a_brake: float = 30.0
 @export var v_soft: float = 8.0
-@export var tau_spool: float = 0.15
-@export var k_burst: float = 4.0
-@export var tau_burst: float = 0.1
-@export var t_burst: float = 0.2
-@export var E_burst: float = 20.0
+## 推力指令上升时间常数（秒）：起步快，接近满油。
+@export var tau_spool: float = 0.04
+## 推力指令衰减时间常数（秒）：松油后推力慢慢收回，形成拖尾。
+@export var tau_spool_release: float = 0.5
+@export var k_burst: float = 12 ## 爆发推力系数
+@export var tau_burst: float = 0.1 ## 爆发推力上升时间常数（秒）
+@export var t_burst: float = 0.2 ## 爆发推力持续时间（秒）
+@export var E_burst: float = 60.0 ## 爆发推力能量（J）
 @export var t_dodge_cooldown: float = 0.5
 @export_range(0.0, 0.99) var translation_deadzone: float = 0.1
 @export var translation_exponent: float = 1.5
@@ -22,6 +25,8 @@ const FlightInput = preload("res://debug_flight/flight_input.gd")
 @export var tau_brake: float = 0.1
 @export var energy_capacity: float = 100.0
 @export var cruise_energy_per_second: float = 10.0
+## 调试开关：关闭后能量每步回满，闪避与巡航不受能量限制（扣能逻辑保留，便于对比）。
+@export var energy_limit_enabled: bool = true
 
 var energy: float = 0.0
 var v_burst: float:
@@ -58,6 +63,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	flight_input.sample_input(state.step)
 	if flight_input.sas_toggle_requested:
 		sas_enabled = not sas_enabled
+	if not energy_limit_enabled:
+		energy = maxf(energy_capacity, 0.0)
 	var local_basis := state.transform.basis.orthonormalized()
 	var velocity_local := local_basis.transposed() * state.linear_velocity
 	_update_dodge(state.step)
@@ -76,7 +83,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		applied_thrust_local = mass * _dodge_direction * minf(acceleration, available_acceleration)
 	else:
 		var shaped := _shape_translation(flight_input.translation_local)
-		thrust_command += (shaped - thrust_command) * (1.0 - exp(-state.step / maxf(tau_spool, 0.0001)))
+		# Asymmetric spool: throttle rises quickly and bleeds off slowly.
+		var tau := tau_spool if shaped.length() > thrust_command.length() else tau_spool_release
+		thrust_command += (shaped - thrust_command) * (1.0 - exp(-state.step / maxf(tau, 0.0001)))
 		# Cruise changes only the speed ceiling; its intensity controls energy use.
 		var speed_limit := maxf(v_max, 0.0001) * (2.0 if cruise_strength > 0.0 else 1.0)
 		var parallel_speed := velocity_local.dot(thrust_command.normalized())
@@ -91,8 +100,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	for axis in 3:
 		if absf(flight_input.translation_raw_local[axis]) > input_deadzone[axis] or (dodging and not is_zero_approx(_dodge_direction[axis])):
 			free_velocity[axis] = 0.0
+	# Snap idle axes to rest below 1 m/s instead of waiting on the exponential tail.
+	# Snap idle axes to rest below 1 m/s instead of waiting on the exponential tail.
+	if sas_enabled and not dodging and free_velocity.length() < 1.0:
+		state.linear_velocity = local_basis * (velocity_local - free_velocity)
+		free_velocity = Vector3.ZERO
 	var brake_speed := free_velocity.length() if sas_enabled else maxf(speed - v_max, 0.0)
-	applied_brake_force = local_basis * (-mass * maxf(a_brake, 0.0) * free_velocity.normalized() * minf(1.0, brake_speed / maxf(v_soft, 0.0001)))
+	# Saturating brake: near-constant deceleration fades in smoothly, so the slowdown stays gentle.
+	applied_brake_force = local_basis * (-mass * maxf(a_brake, 0.0) * free_velocity.normalized() * (1.0 - exp(-brake_speed / maxf(v_soft, 0.0001))))
 	state.apply_central_force(applied_brake_force)
 
 	var omega_local := local_basis.transposed() * state.angular_velocity

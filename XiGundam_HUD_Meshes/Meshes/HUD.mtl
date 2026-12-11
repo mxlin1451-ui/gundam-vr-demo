@@ -1,0 +1,87 @@
+newmtl HUD_WaveTiles
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_Wave_F00.png
+
+newmtl HUD_StaticAuxTinted
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_StaticAux.png
+
+newmtl HUD_PitchTicks
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_PitchTicks_F00.png
+
+newmtl HUD_Slashes
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_Slashes.png
+
+newmtl HUD_RailArt
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_Motion_F00.png
+
+newmtl HUD_RailTicks
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_Motion_F00.png
+
+newmtl HUD_SideWindowL_Dots
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_Dots.png
+
+newmtl HUD_SideWindowR_Dots
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_Dots.png
+
+newmtl HUD_StaticColor
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_StaticColor.png
+
+newmtl HUD_StaticCoreTinted
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_StaticCore.png
+
+newmtl HUD_Reticle
+Ka 0 0 0
+Kd 1 1 1
+Ks 0 0 0
+illum 1
+d 1
+map_Kd ../Textures/T_Reticle.png

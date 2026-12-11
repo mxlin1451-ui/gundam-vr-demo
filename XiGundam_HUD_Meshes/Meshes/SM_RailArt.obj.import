@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://duqdrv06t8v6g"
+path="res://.godot/imported/SM_RailArt.obj-2a10ab535cc62e8179b2eb5e83f017af.mesh"
+
+[deps]
+
+files=["res://.godot/imported/SM_RailArt.obj-2a10ab535cc62e8179b2eb5e83f017af.mesh"]
+
+source_file="res://XiGundam_HUD_Meshes/Meshes/SM_RailArt.obj"
+dest_files=["res://.godot/imported/SM_RailArt.obj-2a10ab535cc62e8179b2eb5e83f017af.mesh", "res://.godot/imported/SM_RailArt.obj-2a10ab535cc62e8179b2eb5e83f017af.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -36,6 +36,17 @@ func _run() -> void:
 	hud._place(marker, Vector3(0.0, 0.0, -1.0), -PI * 0.5)
 	check(marker.basis.y.is_equal_approx(Vector3.RIGHT), "arrow spin points right")
 
+	root.add_child(hud)
+	hud.global_basis = Basis(Vector3.BACK, 0.3)
+	check(is_equal_approx(hud.roll_angle(), -0.3), "roll scale reports body roll, got %f" % hud.roll_angle())
+	hud._update_roll_scale()
+	var pitch := deg_to_rad(25.0)
+	var rolled := Vector3(sin(pitch) * sin(0.3), sin(pitch) * cos(0.3), -cos(pitch)) * hud.hud_radius
+	check(hud._roll_scale.position.is_equal_approx(rolled), "roll scale moves to the world-up point on the arc, got %s" % hud._roll_scale.position)
+	hud.global_basis = Basis.IDENTITY
+	hud._update_roll_scale()
+	check(hud._roll_scale.position.is_equal_approx(hud.hud_radius * Vector3(0.0, sin(deg_to_rad(25.0)), -cos(deg_to_rad(25.0)))), "level roll scale sits above forward")
+
 	hud.free()
 	marker.free()
 	print("HUD_SPHERE failures=", failures)

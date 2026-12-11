@@ -1,9 +1,11 @@
 extends MeshInstance3D
 ## Pooled beam bolt: one draw call, moves in world space, stops at the first ray hit.
 
-const BOLT_SHADER = preload("res://weapons/beam/beam_bolt.gdshader")
+## 显式指定优先，否则取素材配置。
+@export var bolt_shader: Shader
 static var _unit_mesh: ArrayMesh
 static var _material: ShaderMaterial
+static var _default_shader: Shader
 
 @export var speed: float = 220.0
 @export var length: float = 16.0
@@ -21,12 +23,19 @@ var _age: float = 0.0
 var _stopped: bool = false
 
 
+static func _default_bolt_shader() -> Shader:
+	if _default_shader == null:
+		var source := GameAssets.default_assets()
+		_default_shader = source.bolt_shader if source != null else null
+	return _default_shader
+
+
 func _ready() -> void:
 	if _unit_mesh == null:
 		_unit_mesh = _build_unit_mesh()
 	if _material == null:
 		_material = ShaderMaterial.new()
-		_material.shader = BOLT_SHADER
+		_material.shader = bolt_shader if bolt_shader != null else _default_bolt_shader()
 	top_level = true
 	mesh = _unit_mesh
 	material_override = _material

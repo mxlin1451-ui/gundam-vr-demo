@@ -15,7 +15,88 @@
 [ext_resource type="Script" uid="uid://dnvyea6exwhb8" path="res://weapons/saber/beam_saber.gd" id="13_saber"]
 [ext_resource type="PackedScene" uid="uid://bgkbgr1ibq4d3" path="res://weapons/saber/saber_model.tscn" id="14_saber_model"]
 [ext_resource type="Texture2D" uid="uid://cph1swwo0cho5" path="res://Image/Aim.png" id="15_aim"]
-[ext_resource type="PackedScene" path="res://cockpit/hud_overlay.tscn" id="16_overlay"]
+[ext_resource type="Script" path="res://cockpit/hud_layer.gd" id="18_hudlayer"]
+[ext_resource type="PackedScene" uid="uid://bl66i8cpqe1im" path="res://Model/Space Station/SapaceStation.tscn" id="17_juxe8"]
+
+[sub_resource type="Resource" id="HudLayer_WaveTiles"]
+script = ExtResource("18_hudlayer")
+layer_name = &"WaveTiles"
+animation = 1
+frame_rate = 12.0
+tinted = true
+tint_scale = 0.62
+sort_priority = 1
+
+[sub_resource type="Resource" id="HudLayer_StaticAuxTinted"]
+script = ExtResource("18_hudlayer")
+layer_name = &"StaticAuxTinted"
+tinted = true
+tint_scale = 0.85
+sort_priority = 2
+
+[sub_resource type="Resource" id="HudLayer_PitchTicks"]
+script = ExtResource("18_hudlayer")
+layer_name = &"PitchTicks"
+animation = 3
+tinted = true
+tint_scale = 1.12
+sort_priority = 3
+
+[sub_resource type="Resource" id="HudLayer_Slashes"]
+script = ExtResource("18_hudlayer")
+layer_name = &"Slashes"
+tinted = true
+tint_scale = 1.35
+sort_priority = 4
+
+[sub_resource type="Resource" id="HudLayer_RailArt"]
+script = ExtResource("18_hudlayer")
+layer_name = &"RailArt"
+animation = 2
+frame_rate = 23.976024
+sort_priority = 5
+
+[sub_resource type="Resource" id="HudLayer_RailTicks"]
+script = ExtResource("18_hudlayer")
+layer_name = &"RailTicks"
+animation = 2
+frame_rate = 23.976024
+tinted = true
+tint_scale = 1.12
+sort_priority = 6
+
+[sub_resource type="Resource" id="HudLayer_SideWindowL_Dots"]
+script = ExtResource("18_hudlayer")
+layer_name = &"SideWindowL_Dots"
+tinted = true
+tint_scale = 0.85
+sort_priority = 7
+
+[sub_resource type="Resource" id="HudLayer_SideWindowR_Dots"]
+script = ExtResource("18_hudlayer")
+layer_name = &"SideWindowR_Dots"
+tinted = true
+tint_scale = 0.85
+sort_priority = 8
+
+[sub_resource type="Resource" id="HudLayer_StaticColor"]
+script = ExtResource("18_hudlayer")
+layer_name = &"StaticColor"
+sort_priority = 9
+
+[sub_resource type="Resource" id="HudLayer_StaticCoreTinted"]
+script = ExtResource("18_hudlayer")
+layer_name = &"StaticCoreTinted"
+tinted = true
+tint_scale = 1.35
+sort_priority = 10
+
+[sub_resource type="Resource" id="HudLayer_Reticle"]
+script = ExtResource("18_hudlayer")
+layer_name = &"Reticle"
+tinted = true
+tint_scale = 1.35
+sort_priority = 11
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -124,6 +205,7 @@ linear_damp_mode = 1
 angular_damp_mode = 1
 script = ExtResource("1_body")
 flight_input = NodePath("FlightControlSystem")
+energy_limit_enabled = false
 
 [node name="MechaCollisionShape" type="CollisionShape3D" parent="MechaPlayer" unique_id=214103044]
 shape = SubResource("Shape_body")
@@ -148,16 +230,18 @@ omni_range = 5.2421546
 script = ExtResource("10_eyeref")
 xr_camera = NodePath("../../XROrigin3D/XRCamera3D")
 
-[node name="HUD_Sphere" type="Node3D" parent="MechaPlayer/CockpitInterior/SeatEyeRef" unique_id=925185295 node_paths=PackedStringArray("flight_input")]
+[node name="HUD_Sphere" type="Node3D" parent="MechaPlayer/CockpitInterior/SeatEyeRef" unique_id=925185295 node_paths=PackedStringArray("flight_input", "body")]
 script = ExtResource("7_hudsphere")
 flight_input = NodePath("../../../FlightControlSystem")
+body = NodePath("../../..")
 locked_target_name = &"TestTarget_Locked"
 reticle_texture = ExtResource("15_aim")
+layers = Array[ExtResource("18_hudlayer")]([SubResource("HudLayer_WaveTiles"), SubResource("HudLayer_StaticAuxTinted"), SubResource("HudLayer_PitchTicks"), SubResource("HudLayer_Slashes"), SubResource("HudLayer_RailArt"), SubResource("HudLayer_RailTicks"), SubResource("HudLayer_SideWindowL_Dots"), SubResource("HudLayer_SideWindowR_Dots"), SubResource("HudLayer_StaticColor"), SubResource("HudLayer_StaticCoreTinted"), SubResource("HudLayer_Reticle")])
 
 [node name="ArmRig" parent="MechaPlayer/CockpitInterior/SeatEyeRef/HUD_Sphere" unique_id=1434880318 instance=ExtResource("4_arms")]
 arm_length_m = 2.0
-left_shoulder = Vector3(-2, -1, 2)
-right_shoulder = Vector3(2, -1, 2)
+left_shoulder = Vector3(-2, -1, 0)
+right_shoulder = Vector3(2, -1, 0)
 rest_wrist_ratio = Vector3(0.08, -0.3, -0.65)
 twist_neutral_degrees = -66.069
 hand_roll_degrees = -13.09899999999999
@@ -169,6 +253,8 @@ wrist_pitch_degrees = 89.0
 wrist_yaw_degrees = 89.0
 reach_min_ratio = 0.2
 weapon_first = true
+rifle_min_cutoff = 1.0
+saber_min_cutoff = 1.6
 debug_preview = true
 
 [node name="Sphere_Debugview" type="MeshInstance3D" parent="MechaPlayer/CockpitInterior/SeatEyeRef/HUD_Sphere" unique_id=1700412008]
@@ -201,7 +287,7 @@ arm_controller = NodePath("../CockpitInterior/SeatEyeRef/HUD_Sphere/ArmRig")
 motion_states = NodePath("../FlightControlSystem/MotionStates")
 
 [node name="ModelMount" parent="MechaPlayer/BeamSaber" unique_id=1431778953 instance=ExtResource("14_saber_model")]
-transform = Transform3D(0.48850664, -0.2318314, -0.8411986, 0.16302547, 0.97133225, -0.17302248, 0.85719573, -0.05261421, 0.5122964, 0.031385243, -0.1946123, 1.0501636)
+transform = Transform3D(0.48850664, -0.2318314, -0.8411986, 0.16302547, 0.97133225, -0.17302248, 0.85719573, -0.05261421, 0.5122964, -0.004615128, -0.1946123, 0.3913771)
 
 [node name="XROrigin3D" type="XROrigin3D" parent="MechaPlayer" unique_id=1065096431 node_paths=PackedStringArray("flight_input", "arm_controller", "xr_camera", "left_controller", "right_controller")]
 current = true
@@ -253,8 +339,6 @@ left_controller = NodePath("../MechaPlayer/XROrigin3D/LeftHand")
 right_controller = NodePath("../MechaPlayer/XROrigin3D/RightHand")
 overlay_anchor = NodePath("../MechaPlayer/XROrigin3D")
 
-[node name="HudOverlay" parent="." unique_id=589539582 node_paths=PackedStringArray("sight") instance=ExtResource("16_overlay")]
-sight = NodePath("../MechaPlayer/CockpitInterior/SeatEyeRef/HUD_Sphere")
 
 [node name="HUD" type="CanvasLayer" parent="." unique_id=1707147434]
 
@@ -268,3 +352,10 @@ theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("Style_hud")
 script = ExtResource("3_hud")
 body = NodePath("../../MechaPlayer")
+
+[node name="SapaceStation" parent="." unique_id=1078653482 instance=ExtResource("17_juxe8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1751.2498, 2158.7368, -16.713953)
+h("../../MechaPlayer")
+
+[node name="SapaceStation" parent="." unique_id=1078653482 instance=ExtResource("17_juxe8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1751.2498, 2158.7368, -16.713953)

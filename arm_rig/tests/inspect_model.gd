@@ -16,7 +16,7 @@ func _run() -> void:
 	ik.free()
 	print("XR tracking API exists=", ClassDB.class_has_method("XRNode3D", "get_has_tracking_data"))
 	print("XR seat API exists=", ClassDB.class_has_method("XRServer", "center_on_hmd"))
-	var model = load("res://Model/arms.glb").instantiate()
+	var model = load("res://Model/Arm/arms.glb").instantiate()
 	root.add_child(model)
 	var skeleton: Skeleton3D = model.find_child("Skeleton3D", true, false)
 	var mesh: MeshInstance3D = skeleton.get_node("arm")

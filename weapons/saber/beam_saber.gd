@@ -18,6 +18,7 @@ const hilt_length := 0.34
 @onready var _hitbox: Area3D = $ModelMount/Hitbox
 @onready var _collision: CollisionShape3D = $ModelMount/Hitbox/CollisionShape3D
 var _sparks: GPUParticles3D
+var _ignite_stream: GPUParticles3D
 var _trail: MeshInstance3D
 var _trail_mesh := ImmediateMesh.new()
 var _trail_material := StandardMaterial3D.new()
@@ -38,6 +39,7 @@ func _ready() -> void:
 		var hand_pose := arm_controller.global_transform * arm_controller.get_hand_pose(false)
 		_hand_offset = hand_pose.affine_inverse() * global_transform
 	_create_sparks()
+	_create_ignite_stream()
 	_trail = MeshInstance3D.new()
 	_trail.mesh = _trail_mesh
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -64,7 +66,8 @@ func _process(delta: float) -> void:
 			rifle.hide()
 			_holstered_rifle = rifle
 		global_transform = arm_controller.global_transform * arm_controller.get_hand_pose(false) * _hand_offset
-	_ignition = move_toward(_ignition, 1.0, delta / 0.09)
+	_ignition = move_toward(_ignition, 1.0, delta / ArmController.WEAPON_SWITCH_SECONDS)
+	_ignite_stream.emitting = _ignition < 1.0
 	_blade_pivot.scale.y = maxf(0.001, ease(_ignition, 0.5))
 	if _ignition >= 1.0:
 		_update_trail(delta)
@@ -84,7 +87,9 @@ func _set_active(enabled: bool) -> void:
 		_ignition = 0.0
 		_blade_pivot.scale.y = 0.001
 		_sparks.restart()
+		_ignite_stream.restart()
 	else:
+		_ignite_stream.emitting = false
 		_restore_rifle()
 		_inner_samples.clear()
 		_tip_samples.clear()
@@ -100,6 +105,35 @@ func _restore_rifle() -> void:
 	if is_instance_valid(_holstered_rifle):
 		_holstered_rifle.show()
 	_holstered_rifle = null
+
+
+## 点亮时沿刃身从剑柄向剑尖发射粒子：初速度使粒子恰好在点亮结束时抵达剑尖。
+func _create_ignite_stream() -> void:
+	_ignite_stream = GPUParticles3D.new()
+	_ignite_stream.position = _model.transform * EMITTER
+	_ignite_stream.emitting = false
+	_ignite_stream.amount = 48
+	_ignite_stream.lifetime = ArmController.WEAPON_SWITCH_SECONDS
+	_ignite_stream.fixed_fps = 30
+	_ignite_stream.local_coords = true
+	_ignite_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var blade := _model.transform.basis * (TIP - EMITTER)
+	var process := ParticleProcessMaterial.new()
+	process.direction = blade.normalized()
+	process.spread = 2.0
+	process.gravity = Vector3.ZERO
+	process.initial_velocity_min = blade.length() / ArmController.WEAPON_SWITCH_SECONDS
+	process.initial_velocity_max = process.initial_velocity_min
+	process.scale_min = 0.5
+	process.scale_max = 1.0
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(0.9, 0.95, 1.0, 0.9), Color(0.2, 0.7, 1.0, 0.0)])
+	var ramp := GradientTexture1D.new()
+	ramp.gradient = fade
+	process.color_ramp = ramp
+	_ignite_stream.process_material = process
+	_ignite_stream.draw_pass_1 = _sparks.draw_pass_1
+	_mount.add_child(_ignite_stream)
 
 
 func _create_sparks() -> void:

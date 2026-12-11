@@ -4,10 +4,13 @@ extends Node3D
 ## Targets and public poses are in this node's cockpit space (metres).
 ## No input polling: the adapter supplies only two raw Transform3D values.
 
+@export_group("素材")
+## 集中素材配置；留空时从 config/game_assets.tres 读取默认素材。
+@export var assets: GameAssets
 @export_group("尺寸与安装")
 ## 手臂模型场景，需包含现有命名约定的 Skeleton3D、手臂、步枪和盾牌网格。
-## 更换后会重建骨架；不是可任意替换的普通 Mesh。
-@export var model_scene: PackedScene = preload("res://Model/arms.glb"):
+## 留空时从素材配置读取；更换后会重建骨架。
+@export var model_scene: PackedScene:
 	set(value):
 		model_scene = value
 		_queue_editor_refresh()
@@ -161,7 +164,7 @@ extends Node3D
 @export var weapon_first: bool = false
 @export_subgroup("步枪")
 ## 悬停滤抖的基础截止频率（Hz）；越小越稳，越大越跟手。
-@export_range(0.05, 10.0, 0.05) var rifle_min_cutoff: float = 1.0
+@export_range(0.05, 10.0, 0.05) var rifle_min_cutoff: float = 0.6
 ## 速度自适应系数：移动越快截止频率越高，减少挥动延迟。
 @export_range(0.0, 5.0, 0.01) var rifle_beta: float = 0.15
 ## 枪身角速度上限（度/秒），机械阻尼。
@@ -169,7 +172,7 @@ extends Node3D
 ## 枪身线速度上限（米/秒）。
 @export_range(0.1, 20.0) var rifle_max_linear_speed: float = 3.0
 @export_subgroup("光剑")
-@export_range(0.05, 10.0, 0.05) var saber_min_cutoff: float = 1.6
+@export_range(0.05, 10.0, 0.05) var saber_min_cutoff: float = 1.0
 @export_range(0.0, 5.0, 0.01) var saber_beta: float = 0.85
 ## 光剑相对肩点的位移增益。
 @export_range(0.5, 2.0, 0.05) var saber_reach_gain: float = 1.2
@@ -236,7 +239,7 @@ enum PreviewPose { REST, REACH_MIN, REACH_MAX, ELBOW_MIN, ELBOW_MAX, SHOULDER_UP
 @export_tool_button("Write parameters to script defaults", "Save")
 var write_script_defaults: Callable = _write_script_defaults
 
-const TUNABLE_PARAMETERS: Array[String] = ["model_scene", "arm_length_m", "left_shoulder", "right_shoulder", "rest_wrist_ratio", "rest_hand_degrees", "elbow_min_degrees", "elbow_max_degrees", "shoulder_cone_degrees", "shoulder_cone_axis", "wrist_pitch_degrees", "wrist_yaw_degrees", "twist_neutral_degrees", "twist_min_degrees", "twist_max_degrees", "reach_max_ratio", "reach_min_ratio", "soft_limit_fraction", "left_elbow_pole", "hand_roll_degrees", "bounds_margin_m"]
+const TUNABLE_PARAMETERS: Array[String] = ["arm_length_m", "left_shoulder", "right_shoulder", "rest_wrist_ratio", "rest_hand_degrees", "elbow_min_degrees", "elbow_max_degrees", "shoulder_cone_degrees", "shoulder_cone_axis", "wrist_pitch_degrees", "wrist_yaw_degrees", "twist_neutral_degrees", "twist_min_degrees", "twist_max_degrees", "reach_max_ratio", "reach_min_ratio", "soft_limit_fraction", "left_elbow_pole", "hand_roll_degrees", "bounds_margin_m"]
 signal preview_changed
 var _editor_refresh_pending: bool = false
 var _built_shape: Array = []
@@ -261,7 +264,14 @@ var has_targets: bool = false
 var arms: Array[Dictionary] = []
 var _model_to_cockpit := Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD)
 const WeaponFirstDriver = preload("res://arm_rig/weapon_first_driver.gd")
-var right_saber: bool = false
+## 武装切换时间；期间禁止射击与挥砍，并留给手部切换动画使用。
+const WEAPON_SWITCH_SECONDS := 0.5
+var _switch_remaining: float = 0.0
+var right_saber: bool = false:
+	set(value):
+		if value != right_saber:
+			_switch_remaining = WEAPON_SWITCH_SECONDS
+		right_saber = value
 var _rifle_mount := Transform3D.IDENTITY
 var _rifle_alignment := Basis.IDENTITY
 var _rifle_alignment_valid: bool = false
@@ -291,12 +301,12 @@ func _refresh_editor_preview() -> void:
 	_editor_refresh_pending = false
 	if not is_inside_tree():
 		return
-	if not debug_preview or model_scene == null:
+	if not debug_preview or _model_resource() == null:
 		_clear_rig()
 		update_gizmos()
 		preview_changed.emit()
 		return
-	if not is_instance_valid(skeleton) or _built_shape != [model_scene, arm_length_m, bounds_margin_m]:
+	if not is_instance_valid(skeleton) or _built_shape != [_model_resource(), arm_length_m, bounds_margin_m]:
 		_build_rig()
 	_configure_arms()
 	apply_preview()
@@ -325,14 +335,7 @@ func _clear_rig() -> void:
 func _source_with_defaults(source: String) -> String:
 	var lines := source.split("\n")
 	for parameter in TUNABLE_PARAMETERS:
-		var expression: String
-		if parameter == "model_scene":
-			if model_scene == null or not model_scene.resource_path.begins_with("res://"):
-				push_error("Choose a saved model scene before writing script defaults.")
-				return ""
-			expression = "preload(%s)" % var_to_str(model_scene.resource_path)
-		else:
-			expression = var_to_str(get(parameter))
+		var expression: String = var_to_str(get(parameter))
 		var pattern := RegEx.new()
 		pattern.compile(r"^(.*\bvar " + parameter + r"(?:\s*:[^=]+)?\s*(?::=|=)\s*).+(:)$")
 		var found := false
@@ -374,9 +377,19 @@ func _write_script_defaults() -> void:
 	print("ArmController: wrote shared script defaults to ", path)
 
 
+## 实际使用的模型场景：显式赋值优先，否则从素材配置读取。
+func _model_resource() -> PackedScene:
+	var source: GameAssets = assets if assets != null else GameAssets.default_assets()
+	return source.resolve_model(model_scene) if source != null else model_scene
+
+
 func _build_rig() -> void:
 	_clear_rig()
-	var imported := model_scene.instantiate()
+	var scene_to_build := _model_resource()
+	if scene_to_build == null:
+		push_error("ArmController: no arms model configured (set assets or model_scene).")
+		return
+	var imported := scene_to_build.instantiate()
 	skeleton = _find_skeleton(imported)
 	assert(skeleton != null, "Arm asset needs a Skeleton3D")
 	arm_mesh = skeleton.get_node("arm") as MeshInstance3D
@@ -440,7 +453,7 @@ func _build_rig() -> void:
 			"hand_roll": hand_roll,
 			"pole": pole.normalized(),
 		})
-	_built_shape = [model_scene, arm_length_m, bounds_margin_m]
+	_built_shape = [scene_to_build, arm_length_m, bounds_margin_m]
 	_configure_arms()
 	# Separate animation sampling from the deformed skeleton; no write-order race with IK.
 	animation_pose = Skeleton3D.new()
@@ -948,6 +961,7 @@ func _process(delta: float) -> void:
 ## 确定顺序：IK 基础 → 手势动画 → 动作动画 → 后座。每次从基础重算，不累积漂移。
 func evaluate_pose(delta: float) -> void:
 	if arms.is_empty(): return
+	_switch_remaining = maxf(0.0, _switch_remaining - maxf(delta, 0.0))
 	# Restore previously animated passive bones, so stopping a clip releases its mask.
 	for bone in _animation_bones:
 		if not _bone_owners.has(bone): skeleton.reset_bone_pose(bone)
@@ -1005,6 +1019,15 @@ func _saber_command() -> Transform3D:
 		# Post-multiplied in hand space: tilts the grip, not the wrist.
 		basis *= Basis(Vector3.RIGHT, deg_to_rad(saber_pitch_offset_degrees))
 	return Transform3D(basis, shoulder + (raw_right_pose.origin - shoulder) * saber_reach_gain)
+
+
+## 武装切换锁定中：射击、挥砍不可用；手部切换动画可读取剩余时间。
+func is_weapon_switching() -> bool:
+	return _switch_remaining > 0.000001
+
+
+func weapon_switch_progress() -> float:
+	return 1.0 - _switch_remaining / WEAPON_SWITCH_SECONDS
 
 
 ## 步枪：把手柄朝向映射为枪身朝向；校准姿态下枪身恰好保持默认朝向。

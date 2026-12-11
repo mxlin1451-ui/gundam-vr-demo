@@ -13,7 +13,7 @@ func check(ok: bool, description: String) -> void:
 func _run() -> void:
 	var rig = Rig.instantiate()
 	root.add_child(rig)
-	var model = load("res://Model/arms.glb").instantiate()
+	var model = load("res://Model/Arm/arms.glb").instantiate()
 	var source: Skeleton3D = model.find_child("Skeleton3D", true, false)
 	check(rig.skeleton.get_bone_count() == source.get_bone_count(), "bone counts source=%d rig=%d" % [source.get_bone_count(), rig.skeleton.get_bone_count()])
 	check(rig.arm_mesh.skin == source.get_node("arm").skin and rig.arm_mesh.mesh == source.get_node("arm").mesh, "original whole mesh and original skin retained; binds=%d" % rig.arm_mesh.skin.get_bind_count())

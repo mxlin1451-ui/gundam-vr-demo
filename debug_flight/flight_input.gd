@@ -1,7 +1,18 @@
 extends Node
 ## Unified cockpit-local commands. Pose data is available only from tracked XR devices.
 const AimSettings = preload("res://cockpit/aim_settings.gd")
-@export var aim_settings: AimSettings = preload("res://cockpit/aim_settings.tres")
+@export var aim_settings: AimSettings
+
+func _ready() -> void:
+	resolve_aim_settings()
+
+
+## 显式赋值优先，否则取素材配置并缓存到本字段，保证调用方拿到同一实例。
+func resolve_aim_settings() -> AimSettings:
+	if aim_settings == null:
+		var source := GameAssets.default_assets()
+		aim_settings = source.aim_settings as AimSettings if source != null else null
+	return aim_settings
 @export var left_controller: XRController3D
 @export var right_controller: XRController3D
 @export var attitude_deadzone_deg: float = 5.0
@@ -278,13 +289,14 @@ func _update_right_aim() -> void:
 	aim_direction = Vector3.FORWARD
 	aim_pose_valid = false
 	hand_turn_input = Vector2.ZERO
-	if not controls_enabled or saber_stance >= 0.5 or not right_hand_pose_valid or not _aim_reference_valid or aim_settings == null:
+	var settings := resolve_aim_settings()
+	if not controls_enabled or saber_stance >= 0.5 or not right_hand_pose_valid or not _aim_reference_valid or settings == null:
 		return
 	if not right_hand_pose.origin.is_finite() or not right_hand_pose.basis.is_finite() or absf(right_hand_pose.basis.determinant()) <= 0.000001:
 		return
-	aim_direction = aim_settings.direction_from_hand(right_hand_pose, _aim_reference)
+	aim_direction = settings.direction_from_hand(right_hand_pose, _aim_reference)
 	aim_pose_valid = true
-	hand_turn_input = aim_settings.turn_input(aim_direction)
+	hand_turn_input = settings.turn_input(aim_direction)
 	# 两种 Pitch/Yaw 输入叠加后逐轴限幅，Roll 保留左 Grip 输出。
 	var maximum := maxf(omega_max, 0.0)
 	target_angular_velocity.x = clampf(target_angular_velocity.x + hand_turn_input.y * maximum, -maximum, maximum)
