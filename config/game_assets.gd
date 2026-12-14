@@ -1,10 +1,14 @@
+@tool
 class_name GameAssets
 extends Resource
 ## 游戏素材集中配置。脚本只引用此资源，不写死 res:// 素材路径。
 ## 在编辑器中打开 config/game_assets.tres 替换模型、贴图、着色器和调参资源。
 
 @export_group("模型")
-@export var arms_model: PackedScene
+@export var arms_model: PackedScene:
+	set(value):
+		arms_model = value
+		emit_changed()
 
 @export_group("HUD 素材")
 @export var center_texture: Texture2D
@@ -13,6 +17,8 @@ extends Resource
 @export var roll_texture: Texture2D
 @export var frame_texture: Texture2D
 @export var lock_texture: Texture2D
+@export var tracking_texture: Texture2D
+@export var locked_reticle_texture: Texture2D
 @export var arrow_texture: Texture2D
 
 @export_group("武器素材")

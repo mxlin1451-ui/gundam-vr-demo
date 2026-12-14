@@ -91,6 +91,7 @@ func sample_input(delta: float) -> void:
 	right_hand_pose_valid = _pose_valid(right_controller)
 	if left_hand_pose_valid:
 		left_hand_pose = (left_controller.get_parent() as Node3D).transform * left_controller.transform
+		target_switch = left_controller.get_vector2("target_switch")
 		actions[&"move_horizontal"] = left_controller.get_vector2("move_horizontal")
 		actions[&"attitude_clutch"] = left_controller.get_float("attitude_clutch")
 		actions[&"shield"] = left_controller.get_float("shield")

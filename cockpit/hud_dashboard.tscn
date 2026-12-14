@@ -1,13 +1,13 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://qpahy6q8qwa8"]
 
-[node name="HudDashboard" type="Control"]
+[node name="HudDashboard" type="Control" unique_id=1746853024]
 custom_minimum_size = Vector2(800, 400)
 layout_mode = 3
 anchors_preset = 0
 offset_right = 800.0
 offset_bottom = 400.0
 
-[node name="Panel" type="TextureRect" parent="."]
+[node name="Panel" type="TextureRect" parent="." unique_id=904997856]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -17,7 +17,7 @@ grow_vertical = 2
 mouse_filter = 2
 expand_mode = 1
 
-[node name="Rows" type="VBoxContainer" parent="."]
+[node name="Rows" type="VBoxContainer" parent="." unique_id=773710664]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -30,25 +30,25 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 28
 
-[node name="Hp" type="Label" parent="Rows"]
+[node name="Hp" type="Label" parent="Rows" unique_id=1291526530]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
 theme_override_font_sizes/font_size = 40
 text = "HP      --- / 100   [placeholder]"
 
-[node name="En" type="Label" parent="Rows"]
+[node name="En" type="Label" parent="Rows" unique_id=1865370716]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
 theme_override_font_sizes/font_size = 40
 text = "EN      --- / 100   [placeholder]"
 
-[node name="Shield" type="Label" parent="Rows"]
+[node name="Shield" type="Label" parent="Rows" unique_id=1502108626]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
 theme_override_font_sizes/font_size = 40
 text = "SHIELD  --- / 100   [placeholder]"
 
-[node name="Weapon" type="Label" parent="Rows"]
+[node name="Weapon" type="Label" parent="Rows" unique_id=1082602983]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
 theme_override_font_sizes/font_size = 40

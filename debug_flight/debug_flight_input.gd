@@ -56,6 +56,8 @@ func _sample_desktop(_delta: float) -> void:
 		KEY_DOWN: Input.is_physical_key_pressed(KEY_DOWN),
 	}
 	var dash := dash_step(Input.is_physical_key_pressed(KEY_SHIFT), pressed, _dash_previous, move)
+	if not Input.is_physical_key_pressed(KEY_SHIFT):
+		target_switch.x = Input.get_axis("target_previous", "target_next")
 	move = dash.move
 	if not dash.pitch_enabled:
 		pitch = 0.0

@@ -1,3 +1,357 @@
 [gd_scene format=3 uid="uid://h678nbc651of"]
 
-[node name="HudSphere" type="Node3D" unique_id=1917701071]
+[ext_resource type="Script" uid="uid://bbcon52h6r0y" path="res://cockpit/hud_sphere.gd" id="1_hudsphere"]
+[ext_resource type="ArrayMesh" uid="uid://cwkyub6qrdia6" path="res://XiGundam_HUD_Meshes/Meshes/SM_PitchTicks.obj" id="1_xs3jh"]
+[ext_resource type="Script" uid="uid://5oqrid00mjpr" path="res://cockpit/hud_animation.gd" id="2_hudanim"]
+[ext_resource type="ArrayMesh" uid="uid://duqdrv06t8v6g" path="res://XiGundam_HUD_Meshes/Meshes/SM_RailArt.obj" id="2_yw126"]
+[ext_resource type="ArrayMesh" uid="uid://dfsw7gly3r1r0" path="res://XiGundam_HUD_Meshes/Meshes/SM_RailTicks.obj" id="3_gf0pt"]
+[ext_resource type="ArrayMesh" uid="uid://br747qyky85ix" path="res://XiGundam_HUD_Meshes/Meshes/SM_ReticleRotating.obj" id="4_dqp6n"]
+[ext_resource type="ArrayMesh" uid="uid://cah2dfaia8cot" path="res://XiGundam_HUD_Meshes/Meshes/SM_ReticleStatic.obj" id="4_fixed"]
+[ext_resource type="ArrayMesh" uid="uid://cu2tt3y8evc6" path="res://XiGundam_HUD_Meshes/Meshes/SM_SideWindowL_Dots.obj" id="5_8ukxp"]
+[ext_resource type="ArrayMesh" uid="uid://bfym1trcqehvt" path="res://XiGundam_HUD_Meshes/Meshes/SM_SideWindowR_Dots.obj" id="6_4yd64"]
+[ext_resource type="ArrayMesh" uid="uid://ccepbyh3b8v2h" path="res://XiGundam_HUD_Meshes/Meshes/SM_Slashes.obj" id="7_ijxbh"]
+[ext_resource type="ArrayMesh" uid="uid://07jpreg2nao4" path="res://XiGundam_HUD_Meshes/Meshes/SM_StaticAuxTinted.obj" id="8_ntnw4"]
+[ext_resource type="ArrayMesh" uid="uid://didxplt0p382l" path="res://XiGundam_HUD_Meshes/Meshes/SM_StaticColor.obj" id="9_rago5"]
+[ext_resource type="ArrayMesh" uid="uid://v0ty2lvm5axj" path="res://XiGundam_HUD_Meshes/Meshes/SM_StaticCoreTinted.obj" id="10_2ab74"]
+[ext_resource type="ArrayMesh" uid="uid://df7osvl1bol5g" path="res://XiGundam_HUD_Meshes/Meshes/SM_WaveTiles.obj" id="11_hv4oi"]
+[ext_resource type="PackedScene" uid="uid://c7qls5sy1cg1j" path="res://XiGundam_HUD_Meshes/Cockpit_Assembly/Cockpit_Assembly.glb" id="139_sgf3u"]
+[ext_resource type="Texture2D" uid="uid://bg7wcx6lcvo4b" path="res://XiGundam_HUD_Meshes/Textures/T_Dots.png" id="tex_T_Dots"]
+[ext_resource type="Texture2D" uid="uid://5n286m2gh3ty" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F00.png" id="tex_T_Motion_F00"]
+[ext_resource type="Texture2D" uid="uid://bkxjp5fhm1cnf" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F01.png" id="tex_T_Motion_F01"]
+[ext_resource type="Texture2D" uid="uid://cuodxngnjbd8t" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F02.png" id="tex_T_Motion_F02"]
+[ext_resource type="Texture2D" uid="uid://cp2nfhgu2hcpb" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F03.png" id="tex_T_Motion_F03"]
+[ext_resource type="Texture2D" uid="uid://d1ty3h33iexti" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F04.png" id="tex_T_Motion_F04"]
+[ext_resource type="Texture2D" uid="uid://dtv7sax1sj0wj" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F05.png" id="tex_T_Motion_F05"]
+[ext_resource type="Texture2D" uid="uid://deeewdvrp2g8a" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F06.png" id="tex_T_Motion_F06"]
+[ext_resource type="Texture2D" uid="uid://cq788abhne38v" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F07.png" id="tex_T_Motion_F07"]
+[ext_resource type="Texture2D" uid="uid://f40p44jwaedb" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F08.png" id="tex_T_Motion_F08"]
+[ext_resource type="Texture2D" uid="uid://4mkdbonbtl6t" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F09.png" id="tex_T_Motion_F09"]
+[ext_resource type="Texture2D" uid="uid://dcghf4y1o4jvc" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F10.png" id="tex_T_Motion_F10"]
+[ext_resource type="Texture2D" uid="uid://b5pb1u726knwd" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F11.png" id="tex_T_Motion_F11"]
+[ext_resource type="Texture2D" uid="uid://055xa0l86dnp" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F12.png" id="tex_T_Motion_F12"]
+[ext_resource type="Texture2D" uid="uid://dvbkr7s24l8ij" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F13.png" id="tex_T_Motion_F13"]
+[ext_resource type="Texture2D" uid="uid://dn3kvu1g3i78l" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F14.png" id="tex_T_Motion_F14"]
+[ext_resource type="Texture2D" uid="uid://bhtjm0cwm8u5k" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F15.png" id="tex_T_Motion_F15"]
+[ext_resource type="Texture2D" uid="uid://ciwbqug8q7c2i" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F16.png" id="tex_T_Motion_F16"]
+[ext_resource type="Texture2D" uid="uid://hougrqs7tkfq" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F17.png" id="tex_T_Motion_F17"]
+[ext_resource type="Texture2D" uid="uid://x0rd7mq78uin" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F18.png" id="tex_T_Motion_F18"]
+[ext_resource type="Texture2D" uid="uid://dl7o80ge6bw5g" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F19.png" id="tex_T_Motion_F19"]
+[ext_resource type="Texture2D" uid="uid://t7a1sutdu1uk" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F20.png" id="tex_T_Motion_F20"]
+[ext_resource type="Texture2D" uid="uid://rh6ai2l2ih" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F21.png" id="tex_T_Motion_F21"]
+[ext_resource type="Texture2D" uid="uid://c7ilh1t0x86ik" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F22.png" id="tex_T_Motion_F22"]
+[ext_resource type="Texture2D" uid="uid://b2p2f4j1jaobn" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F23.png" id="tex_T_Motion_F23"]
+[ext_resource type="Texture2D" uid="uid://baquqcj1fk7w1" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F24.png" id="tex_T_Motion_F24"]
+[ext_resource type="Texture2D" uid="uid://qsk7t33ajrn2" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F25.png" id="tex_T_Motion_F25"]
+[ext_resource type="Texture2D" uid="uid://7s1wwdlls16r" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F26.png" id="tex_T_Motion_F26"]
+[ext_resource type="Texture2D" uid="uid://d2pvtjf6m6tpr" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F27.png" id="tex_T_Motion_F27"]
+[ext_resource type="Texture2D" uid="uid://xn8abv0wove" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F28.png" id="tex_T_Motion_F28"]
+[ext_resource type="Texture2D" uid="uid://rjc0m4ikf4q2" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F29.png" id="tex_T_Motion_F29"]
+[ext_resource type="Texture2D" uid="uid://cjmqe2ijti16y" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F30.png" id="tex_T_Motion_F30"]
+[ext_resource type="Texture2D" uid="uid://6hqoo7ta2uc7" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F31.png" id="tex_T_Motion_F31"]
+[ext_resource type="Texture2D" uid="uid://bdho7wlkfub0b" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F32.png" id="tex_T_Motion_F32"]
+[ext_resource type="Texture2D" uid="uid://c61n770ix2kx0" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F33.png" id="tex_T_Motion_F33"]
+[ext_resource type="Texture2D" uid="uid://c0pj7rfapff0w" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F34.png" id="tex_T_Motion_F34"]
+[ext_resource type="Texture2D" uid="uid://c4dnrggik77v8" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F35.png" id="tex_T_Motion_F35"]
+[ext_resource type="Texture2D" uid="uid://revh5gwi3dtv" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F36.png" id="tex_T_Motion_F36"]
+[ext_resource type="Texture2D" uid="uid://dhwpliw0akmk8" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F37.png" id="tex_T_Motion_F37"]
+[ext_resource type="Texture2D" uid="uid://dupmcdl8jd3yg" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F38.png" id="tex_T_Motion_F38"]
+[ext_resource type="Texture2D" uid="uid://bc7xnmqijrxa3" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F39.png" id="tex_T_Motion_F39"]
+[ext_resource type="Texture2D" uid="uid://0v7yohyltt8a" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F40.png" id="tex_T_Motion_F40"]
+[ext_resource type="Texture2D" uid="uid://bwuf25x112sf3" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F41.png" id="tex_T_Motion_F41"]
+[ext_resource type="Texture2D" uid="uid://daq0x6eo0qe1i" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F42.png" id="tex_T_Motion_F42"]
+[ext_resource type="Texture2D" uid="uid://bbi0i4e4xoqiv" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F43.png" id="tex_T_Motion_F43"]
+[ext_resource type="Texture2D" uid="uid://03t3fwa8tvls" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F44.png" id="tex_T_Motion_F44"]
+[ext_resource type="Texture2D" uid="uid://dpxxijgd06lqo" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F45.png" id="tex_T_Motion_F45"]
+[ext_resource type="Texture2D" uid="uid://g5vpeonilkav" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F46.png" id="tex_T_Motion_F46"]
+[ext_resource type="Texture2D" uid="uid://byg3olhur2cj2" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F47.png" id="tex_T_Motion_F47"]
+[ext_resource type="Texture2D" uid="uid://b2ljunqb4amfn" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F48.png" id="tex_T_Motion_F48"]
+[ext_resource type="Texture2D" uid="uid://dsnufkx362ha6" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F49.png" id="tex_T_Motion_F49"]
+[ext_resource type="Texture2D" uid="uid://subxk83b8jrh" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F50.png" id="tex_T_Motion_F50"]
+[ext_resource type="Texture2D" uid="uid://ce08d73qhxreg" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F51.png" id="tex_T_Motion_F51"]
+[ext_resource type="Texture2D" uid="uid://b3jmgr8afi53u" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F52.png" id="tex_T_Motion_F52"]
+[ext_resource type="Texture2D" uid="uid://b1p3mgjl21vc3" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F53.png" id="tex_T_Motion_F53"]
+[ext_resource type="Texture2D" uid="uid://de2vkj8uj2ymx" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F54.png" id="tex_T_Motion_F54"]
+[ext_resource type="Texture2D" uid="uid://3n1bb0e7b0i7" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F55.png" id="tex_T_Motion_F55"]
+[ext_resource type="Texture2D" uid="uid://cj0erl8enxxii" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F56.png" id="tex_T_Motion_F56"]
+[ext_resource type="Texture2D" uid="uid://5j7j2sdh42gp" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F57.png" id="tex_T_Motion_F57"]
+[ext_resource type="Texture2D" uid="uid://dop4idjf1gohh" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F58.png" id="tex_T_Motion_F58"]
+[ext_resource type="Texture2D" uid="uid://cqjyebuf7hicq" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F59.png" id="tex_T_Motion_F59"]
+[ext_resource type="Texture2D" uid="uid://cva1iowe76tco" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F60.png" id="tex_T_Motion_F60"]
+[ext_resource type="Texture2D" uid="uid://d05mcipuddwma" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F61.png" id="tex_T_Motion_F61"]
+[ext_resource type="Texture2D" uid="uid://d3fgjg553iqrp" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F62.png" id="tex_T_Motion_F62"]
+[ext_resource type="Texture2D" uid="uid://15dkb8gim5q6" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F63.png" id="tex_T_Motion_F63"]
+[ext_resource type="Texture2D" uid="uid://b5hgqqqx45mky" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F64.png" id="tex_T_Motion_F64"]
+[ext_resource type="Texture2D" uid="uid://l0tu6egfxmvs" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F65.png" id="tex_T_Motion_F65"]
+[ext_resource type="Texture2D" uid="uid://b7pc64aeqdp4k" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F66.png" id="tex_T_Motion_F66"]
+[ext_resource type="Texture2D" uid="uid://c1af6kmhlv7qb" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F67.png" id="tex_T_Motion_F67"]
+[ext_resource type="Texture2D" uid="uid://cfvqbcaxaj44p" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F68.png" id="tex_T_Motion_F68"]
+[ext_resource type="Texture2D" uid="uid://cf8q6n3mvmdk8" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F69.png" id="tex_T_Motion_F69"]
+[ext_resource type="Texture2D" uid="uid://cvjnyl5iqt75c" path="res://XiGundam_HUD_Meshes/Textures/T_Motion_F70.png" id="tex_T_Motion_F70"]
+[ext_resource type="Texture2D" uid="uid://blklt2d06l6tx" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F00.png" id="tex_T_PitchTicks_F00"]
+[ext_resource type="Texture2D" uid="uid://cvtwjl4mycmxb" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F01.png" id="tex_T_PitchTicks_F01"]
+[ext_resource type="Texture2D" uid="uid://baeal2uax0043" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F02.png" id="tex_T_PitchTicks_F02"]
+[ext_resource type="Texture2D" uid="uid://bcnfuajskm6xl" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F03.png" id="tex_T_PitchTicks_F03"]
+[ext_resource type="Texture2D" uid="uid://bv5owe4vvoe87" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F04.png" id="tex_T_PitchTicks_F04"]
+[ext_resource type="Texture2D" uid="uid://drtxkt1xwvxi7" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F05.png" id="tex_T_PitchTicks_F05"]
+[ext_resource type="Texture2D" uid="uid://ciyq7lfkcik4v" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F06.png" id="tex_T_PitchTicks_F06"]
+[ext_resource type="Texture2D" uid="uid://bfsgh3bro7vqj" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F07.png" id="tex_T_PitchTicks_F07"]
+[ext_resource type="Texture2D" uid="uid://dgxparnjdqvon" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F08.png" id="tex_T_PitchTicks_F08"]
+[ext_resource type="Texture2D" uid="uid://csp73u7gb73m3" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F09.png" id="tex_T_PitchTicks_F09"]
+[ext_resource type="Texture2D" uid="uid://dd7ffav2pd34a" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F10.png" id="tex_T_PitchTicks_F10"]
+[ext_resource type="Texture2D" uid="uid://b851jlqlrqqeb" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F11.png" id="tex_T_PitchTicks_F11"]
+[ext_resource type="Texture2D" uid="uid://dvtdurmksb28h" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F12.png" id="tex_T_PitchTicks_F12"]
+[ext_resource type="Texture2D" uid="uid://c5ctcrp740nns" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F13.png" id="tex_T_PitchTicks_F13"]
+[ext_resource type="Texture2D" uid="uid://doiubeoqauaim" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F14.png" id="tex_T_PitchTicks_F14"]
+[ext_resource type="Texture2D" uid="uid://dreuox600g3vq" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F15.png" id="tex_T_PitchTicks_F15"]
+[ext_resource type="Texture2D" uid="uid://dh0nnxmqh474d" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F16.png" id="tex_T_PitchTicks_F16"]
+[ext_resource type="Texture2D" uid="uid://d3dub272nyexg" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F17.png" id="tex_T_PitchTicks_F17"]
+[ext_resource type="Texture2D" uid="uid://i57yl3lrcpkq" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F18.png" id="tex_T_PitchTicks_F18"]
+[ext_resource type="Texture2D" uid="uid://c0gmskje8gmif" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F19.png" id="tex_T_PitchTicks_F19"]
+[ext_resource type="Texture2D" uid="uid://bxgqn7mqxrgxt" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F20.png" id="tex_T_PitchTicks_F20"]
+[ext_resource type="Texture2D" uid="uid://b2qf0gly7wpmh" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F21.png" id="tex_T_PitchTicks_F21"]
+[ext_resource type="Texture2D" uid="uid://cble4orjewmy7" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F22.png" id="tex_T_PitchTicks_F22"]
+[ext_resource type="Texture2D" uid="uid://6n08sxay0vm1" path="res://XiGundam_HUD_Meshes/Textures/T_PitchTicks_F23.png" id="tex_T_PitchTicks_F23"]
+[ext_resource type="Texture2D" uid="uid://cmaeqf03wa4f2" path="res://XiGundam_HUD_Meshes/Textures/T_Reticle.png" id="tex_T_Reticle"]
+[ext_resource type="Texture2D" uid="uid://b1v2vdkevd4tt" path="res://XiGundam_HUD_Meshes/Textures/T_Slashes.png" id="tex_T_Slashes"]
+[ext_resource type="Texture2D" uid="uid://dvs2m3bqyugtu" path="res://XiGundam_HUD_Meshes/Textures/T_StaticAux.png" id="tex_T_StaticAux"]
+[ext_resource type="Texture2D" uid="uid://plexs1a0mflp" path="res://XiGundam_HUD_Meshes/Textures/T_StaticColor.png" id="tex_T_StaticColor"]
+[ext_resource type="Texture2D" uid="uid://davpkpqyjujx6" path="res://XiGundam_HUD_Meshes/Textures/T_StaticCore.png" id="tex_T_StaticCore"]
+[ext_resource type="Texture2D" uid="uid://brcghgp5m5i6e" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F00.png" id="tex_T_Wave_F00"]
+[ext_resource type="Texture2D" uid="uid://bgph36gv15ws7" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F01.png" id="tex_T_Wave_F01"]
+[ext_resource type="Texture2D" uid="uid://r5khjoby7mo4" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F02.png" id="tex_T_Wave_F02"]
+[ext_resource type="Texture2D" uid="uid://bmmyc3dys7cdh" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F03.png" id="tex_T_Wave_F03"]
+[ext_resource type="Texture2D" uid="uid://us8dcgwbih3x" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F04.png" id="tex_T_Wave_F04"]
+[ext_resource type="Texture2D" uid="uid://chngo4yn1dqd4" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F05.png" id="tex_T_Wave_F05"]
+[ext_resource type="Texture2D" uid="uid://ck6n3ynl2140t" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F06.png" id="tex_T_Wave_F06"]
+[ext_resource type="Texture2D" uid="uid://cfkrw0d6ysjll" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F07.png" id="tex_T_Wave_F07"]
+[ext_resource type="Texture2D" uid="uid://3ln1jd1pbbtk" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F08.png" id="tex_T_Wave_F08"]
+[ext_resource type="Texture2D" uid="uid://cffuckra3jlco" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F09.png" id="tex_T_Wave_F09"]
+[ext_resource type="Texture2D" uid="uid://dx62rlha50d1j" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F10.png" id="tex_T_Wave_F10"]
+[ext_resource type="Texture2D" uid="uid://db643g1jewj5k" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F11.png" id="tex_T_Wave_F11"]
+[ext_resource type="Texture2D" uid="uid://b53jeh8sx8re8" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F12.png" id="tex_T_Wave_F12"]
+[ext_resource type="Texture2D" uid="uid://bwqw7qt2kbcxl" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F13.png" id="tex_T_Wave_F13"]
+[ext_resource type="Texture2D" uid="uid://b3x7anair1kqn" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F14.png" id="tex_T_Wave_F14"]
+[ext_resource type="Texture2D" uid="uid://t4hj38yjk218" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F15.png" id="tex_T_Wave_F15"]
+[ext_resource type="Texture2D" uid="uid://bha8rc0kbmuhb" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F16.png" id="tex_T_Wave_F16"]
+[ext_resource type="Texture2D" uid="uid://bnhu4xikgbj5d" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F17.png" id="tex_T_Wave_F17"]
+[ext_resource type="Texture2D" uid="uid://btuu7mdqju2ww" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F18.png" id="tex_T_Wave_F18"]
+[ext_resource type="Texture2D" uid="uid://7v5cofybp28f" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F19.png" id="tex_T_Wave_F19"]
+[ext_resource type="Texture2D" uid="uid://bavwvob3drx3c" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F20.png" id="tex_T_Wave_F20"]
+[ext_resource type="Texture2D" uid="uid://bkaqkdpncx4oe" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F21.png" id="tex_T_Wave_F21"]
+[ext_resource type="Texture2D" uid="uid://j4svm5dhf8xq" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F22.png" id="tex_T_Wave_F22"]
+[ext_resource type="Texture2D" uid="uid://cbbdijsjntgeq" path="res://XiGundam_HUD_Meshes/Textures/T_Wave_F23.png" id="tex_T_Wave_F23"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmWaveTiles"]
+render_priority = 1
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.62, 0.62, 0.62, 1)
+albedo_texture = ExtResource("tex_T_Wave_F00")
+
+[sub_resource type="Resource" id="Anim_SmWaveTiles"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmWaveTiles")
+frames = Array[Texture2D]([ExtResource("tex_T_Wave_F00"), ExtResource("tex_T_Wave_F01"), ExtResource("tex_T_Wave_F02"), ExtResource("tex_T_Wave_F03"), ExtResource("tex_T_Wave_F04"), ExtResource("tex_T_Wave_F05"), ExtResource("tex_T_Wave_F06"), ExtResource("tex_T_Wave_F07"), ExtResource("tex_T_Wave_F08"), ExtResource("tex_T_Wave_F09"), ExtResource("tex_T_Wave_F10"), ExtResource("tex_T_Wave_F11"), ExtResource("tex_T_Wave_F12"), ExtResource("tex_T_Wave_F13"), ExtResource("tex_T_Wave_F14"), ExtResource("tex_T_Wave_F15"), ExtResource("tex_T_Wave_F16"), ExtResource("tex_T_Wave_F17"), ExtResource("tex_T_Wave_F18"), ExtResource("tex_T_Wave_F19"), ExtResource("tex_T_Wave_F20"), ExtResource("tex_T_Wave_F21"), ExtResource("tex_T_Wave_F22"), ExtResource("tex_T_Wave_F23")])
+playback = 1
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmStaticAuxTinted"]
+render_priority = 2
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.85, 0.85, 0.85, 1)
+albedo_texture = ExtResource("tex_T_StaticAux")
+
+[sub_resource type="Resource" id="Anim_SmStaticAuxTinted"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmStaticAuxTinted")
+frames = Array[Texture2D]([ExtResource("tex_T_StaticAux")])
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmPitchTicks"]
+render_priority = 3
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(1.12, 1.12, 1.12, 1)
+albedo_texture = ExtResource("tex_T_PitchTicks_F00")
+
+[sub_resource type="Resource" id="Anim_SmPitchTicks"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmPitchTicks")
+frames = Array[Texture2D]([ExtResource("tex_T_PitchTicks_F00"), ExtResource("tex_T_PitchTicks_F01"), ExtResource("tex_T_PitchTicks_F02"), ExtResource("tex_T_PitchTicks_F03"), ExtResource("tex_T_PitchTicks_F04"), ExtResource("tex_T_PitchTicks_F05"), ExtResource("tex_T_PitchTicks_F06"), ExtResource("tex_T_PitchTicks_F07"), ExtResource("tex_T_PitchTicks_F08"), ExtResource("tex_T_PitchTicks_F09"), ExtResource("tex_T_PitchTicks_F10"), ExtResource("tex_T_PitchTicks_F11"), ExtResource("tex_T_PitchTicks_F12"), ExtResource("tex_T_PitchTicks_F13"), ExtResource("tex_T_PitchTicks_F14"), ExtResource("tex_T_PitchTicks_F15"), ExtResource("tex_T_PitchTicks_F16"), ExtResource("tex_T_PitchTicks_F17"), ExtResource("tex_T_PitchTicks_F18"), ExtResource("tex_T_PitchTicks_F19"), ExtResource("tex_T_PitchTicks_F20"), ExtResource("tex_T_PitchTicks_F21"), ExtResource("tex_T_PitchTicks_F22"), ExtResource("tex_T_PitchTicks_F23")])
+playback = 3
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmSlashes"]
+render_priority = 4
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(1.35, 1.35, 1.35, 1)
+albedo_texture = ExtResource("tex_T_Slashes")
+
+[sub_resource type="Resource" id="Anim_SmSlashes"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmSlashes")
+frames = Array[Texture2D]([ExtResource("tex_T_Slashes")])
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmRailArt"]
+render_priority = 5
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_texture = ExtResource("tex_T_Motion_F00")
+
+[sub_resource type="Resource" id="Anim_SmRailArt"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmRailArt")
+frames = Array[Texture2D]([ExtResource("tex_T_Motion_F00"), ExtResource("tex_T_Motion_F01"), ExtResource("tex_T_Motion_F02"), ExtResource("tex_T_Motion_F03"), ExtResource("tex_T_Motion_F04"), ExtResource("tex_T_Motion_F05"), ExtResource("tex_T_Motion_F06"), ExtResource("tex_T_Motion_F07"), ExtResource("tex_T_Motion_F08"), ExtResource("tex_T_Motion_F09"), ExtResource("tex_T_Motion_F10"), ExtResource("tex_T_Motion_F11"), ExtResource("tex_T_Motion_F12"), ExtResource("tex_T_Motion_F13"), ExtResource("tex_T_Motion_F14"), ExtResource("tex_T_Motion_F15"), ExtResource("tex_T_Motion_F16"), ExtResource("tex_T_Motion_F17"), ExtResource("tex_T_Motion_F18"), ExtResource("tex_T_Motion_F19"), ExtResource("tex_T_Motion_F20"), ExtResource("tex_T_Motion_F21"), ExtResource("tex_T_Motion_F22"), ExtResource("tex_T_Motion_F23"), ExtResource("tex_T_Motion_F24"), ExtResource("tex_T_Motion_F25"), ExtResource("tex_T_Motion_F26"), ExtResource("tex_T_Motion_F27"), ExtResource("tex_T_Motion_F28"), ExtResource("tex_T_Motion_F29"), ExtResource("tex_T_Motion_F30"), ExtResource("tex_T_Motion_F31"), ExtResource("tex_T_Motion_F32"), ExtResource("tex_T_Motion_F33"), ExtResource("tex_T_Motion_F34"), ExtResource("tex_T_Motion_F35"), ExtResource("tex_T_Motion_F36"), ExtResource("tex_T_Motion_F37"), ExtResource("tex_T_Motion_F38"), ExtResource("tex_T_Motion_F39"), ExtResource("tex_T_Motion_F40"), ExtResource("tex_T_Motion_F41"), ExtResource("tex_T_Motion_F42"), ExtResource("tex_T_Motion_F43"), ExtResource("tex_T_Motion_F44"), ExtResource("tex_T_Motion_F45"), ExtResource("tex_T_Motion_F46"), ExtResource("tex_T_Motion_F47"), ExtResource("tex_T_Motion_F48"), ExtResource("tex_T_Motion_F49"), ExtResource("tex_T_Motion_F50"), ExtResource("tex_T_Motion_F51"), ExtResource("tex_T_Motion_F52"), ExtResource("tex_T_Motion_F53"), ExtResource("tex_T_Motion_F54"), ExtResource("tex_T_Motion_F55"), ExtResource("tex_T_Motion_F56"), ExtResource("tex_T_Motion_F57"), ExtResource("tex_T_Motion_F58"), ExtResource("tex_T_Motion_F59"), ExtResource("tex_T_Motion_F60"), ExtResource("tex_T_Motion_F61"), ExtResource("tex_T_Motion_F62"), ExtResource("tex_T_Motion_F63"), ExtResource("tex_T_Motion_F64"), ExtResource("tex_T_Motion_F65"), ExtResource("tex_T_Motion_F66"), ExtResource("tex_T_Motion_F67"), ExtResource("tex_T_Motion_F68"), ExtResource("tex_T_Motion_F69"), ExtResource("tex_T_Motion_F70")])
+playback = 2
+frame_rate = 23.976024
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmRailTicks"]
+render_priority = 6
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(1.12, 1.12, 1.12, 1)
+albedo_texture = ExtResource("tex_T_Motion_F00")
+
+[sub_resource type="Resource" id="Anim_SmRailTicks"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmRailTicks")
+frames = Array[Texture2D]([ExtResource("tex_T_Motion_F00"), ExtResource("tex_T_Motion_F01"), ExtResource("tex_T_Motion_F02"), ExtResource("tex_T_Motion_F03"), ExtResource("tex_T_Motion_F04"), ExtResource("tex_T_Motion_F05"), ExtResource("tex_T_Motion_F06"), ExtResource("tex_T_Motion_F07"), ExtResource("tex_T_Motion_F08"), ExtResource("tex_T_Motion_F09"), ExtResource("tex_T_Motion_F10"), ExtResource("tex_T_Motion_F11"), ExtResource("tex_T_Motion_F12"), ExtResource("tex_T_Motion_F13"), ExtResource("tex_T_Motion_F14"), ExtResource("tex_T_Motion_F15"), ExtResource("tex_T_Motion_F16"), ExtResource("tex_T_Motion_F17"), ExtResource("tex_T_Motion_F18"), ExtResource("tex_T_Motion_F19"), ExtResource("tex_T_Motion_F20"), ExtResource("tex_T_Motion_F21"), ExtResource("tex_T_Motion_F22"), ExtResource("tex_T_Motion_F23"), ExtResource("tex_T_Motion_F24"), ExtResource("tex_T_Motion_F25"), ExtResource("tex_T_Motion_F26"), ExtResource("tex_T_Motion_F27"), ExtResource("tex_T_Motion_F28"), ExtResource("tex_T_Motion_F29"), ExtResource("tex_T_Motion_F30"), ExtResource("tex_T_Motion_F31"), ExtResource("tex_T_Motion_F32"), ExtResource("tex_T_Motion_F33"), ExtResource("tex_T_Motion_F34"), ExtResource("tex_T_Motion_F35"), ExtResource("tex_T_Motion_F36"), ExtResource("tex_T_Motion_F37"), ExtResource("tex_T_Motion_F38"), ExtResource("tex_T_Motion_F39"), ExtResource("tex_T_Motion_F40"), ExtResource("tex_T_Motion_F41"), ExtResource("tex_T_Motion_F42"), ExtResource("tex_T_Motion_F43"), ExtResource("tex_T_Motion_F44"), ExtResource("tex_T_Motion_F45"), ExtResource("tex_T_Motion_F46"), ExtResource("tex_T_Motion_F47"), ExtResource("tex_T_Motion_F48"), ExtResource("tex_T_Motion_F49"), ExtResource("tex_T_Motion_F50"), ExtResource("tex_T_Motion_F51"), ExtResource("tex_T_Motion_F52"), ExtResource("tex_T_Motion_F53"), ExtResource("tex_T_Motion_F54"), ExtResource("tex_T_Motion_F55"), ExtResource("tex_T_Motion_F56"), ExtResource("tex_T_Motion_F57"), ExtResource("tex_T_Motion_F58"), ExtResource("tex_T_Motion_F59"), ExtResource("tex_T_Motion_F60"), ExtResource("tex_T_Motion_F61"), ExtResource("tex_T_Motion_F62"), ExtResource("tex_T_Motion_F63"), ExtResource("tex_T_Motion_F64"), ExtResource("tex_T_Motion_F65"), ExtResource("tex_T_Motion_F66"), ExtResource("tex_T_Motion_F67"), ExtResource("tex_T_Motion_F68"), ExtResource("tex_T_Motion_F69"), ExtResource("tex_T_Motion_F70")])
+playback = 2
+frame_rate = 23.976024
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmSideWindowLDots"]
+render_priority = 7
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.85, 0.85, 0.85, 1)
+albedo_texture = ExtResource("tex_T_Dots")
+
+[sub_resource type="Resource" id="Anim_SmSideWindowLDots"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmSideWindowLDots")
+frames = Array[Texture2D]([ExtResource("tex_T_Dots")])
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmSideWindowRDots"]
+render_priority = 8
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(0.85, 0.85, 0.85, 1)
+albedo_texture = ExtResource("tex_T_Dots")
+
+[sub_resource type="Resource" id="Anim_SmSideWindowRDots"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmSideWindowRDots")
+frames = Array[Texture2D]([ExtResource("tex_T_Dots")])
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmStaticColor"]
+render_priority = 9
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_texture = ExtResource("tex_T_StaticColor")
+
+[sub_resource type="Resource" id="Anim_SmStaticColor"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmStaticColor")
+frames = Array[Texture2D]([ExtResource("tex_T_StaticColor")])
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmStaticCoreTinted"]
+render_priority = 10
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(1.35, 1.35, 1.35, 1)
+albedo_texture = ExtResource("tex_T_StaticCore")
+
+[sub_resource type="Resource" id="Anim_SmStaticCoreTinted"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmStaticCoreTinted")
+frames = Array[Texture2D]([ExtResource("tex_T_StaticCore")])
+
+[sub_resource type="StandardMaterial3D" id="Mat_SmReticle"]
+render_priority = 11
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+albedo_color = Color(1.35, 1.35, 1.35, 1)
+albedo_texture = ExtResource("tex_T_Reticle")
+
+[sub_resource type="Resource" id="Anim_SmReticle"]
+script = ExtResource("2_hudanim")
+material = SubResource("Mat_SmReticle")
+frames = Array[Texture2D]([ExtResource("tex_T_Reticle")])
+
+[node name="HUD_Sphere" type="Node3D" unique_id=672561897 node_paths=PackedStringArray("rotating_reticle")]
+script = ExtResource("1_hudsphere")
+rotating_reticle = NodePath("SmSlashes/SmReticleRotating")
+animations = Array[ExtResource("2_hudanim")]([SubResource("Anim_SmWaveTiles"), SubResource("Anim_SmStaticAuxTinted"), SubResource("Anim_SmPitchTicks"), SubResource("Anim_SmSlashes"), SubResource("Anim_SmRailArt"), SubResource("Anim_SmRailTicks"), SubResource("Anim_SmSideWindowLDots"), SubResource("Anim_SmSideWindowRDots"), SubResource("Anim_SmStaticColor"), SubResource("Anim_SmStaticCoreTinted"), SubResource("Anim_SmReticle")])
+
+[node name="SmWaveTiles" type="MeshInstance3D" parent="." unique_id=911825152]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.00035738945, 0.002181977, -0.00049364567)
+material_override = SubResource("Mat_SmWaveTiles")
+mesh = ExtResource("11_hv4oi")
+
+[node name="SmStaticAuxTinted" type="MeshInstance3D" parent="." unique_id=362537586]
+material_override = SubResource("Mat_SmStaticAuxTinted")
+mesh = ExtResource("8_ntnw4")
+
+[node name="SmPitchTicks" type="MeshInstance3D" parent="." unique_id=908972382]
+material_override = SubResource("Mat_SmPitchTicks")
+mesh = ExtResource("1_xs3jh")
+
+[node name="SmRailArt" type="MeshInstance3D" parent="." unique_id=526749167]
+material_override = SubResource("Mat_SmRailArt")
+mesh = ExtResource("2_yw126")
+
+[node name="SmRailTicks" type="MeshInstance3D" parent="." unique_id=316332772]
+material_override = SubResource("Mat_SmRailTicks")
+mesh = ExtResource("3_gf0pt")
+
+[node name="SmSideWindowLDots" type="MeshInstance3D" parent="." unique_id=1843664382]
+material_override = SubResource("Mat_SmSideWindowLDots")
+mesh = ExtResource("5_8ukxp")
+
+[node name="SmSideWindowRDots" type="MeshInstance3D" parent="." unique_id=1701760894]
+material_override = SubResource("Mat_SmSideWindowRDots")
+mesh = ExtResource("6_4yd64")
+
+[node name="SmStaticColor" type="MeshInstance3D" parent="." unique_id=1028212807]
+material_override = SubResource("Mat_SmStaticColor")
+mesh = ExtResource("9_rago5")
+
+[node name="SmStaticCoreTinted" type="MeshInstance3D" parent="." unique_id=1308830906]
+material_override = SubResource("Mat_SmStaticCoreTinted")
+mesh = ExtResource("10_2ab74")
+
+[node name="SmReticleStatic" type="MeshInstance3D" parent="." unique_id=454779736]
+material_override = SubResource("Mat_SmReticle")
+mesh = ExtResource("4_fixed")
+
+[node name="SmSlashes" type="MeshInstance3D" parent="." unique_id=394215975]
+material_override = SubResource("Mat_SmSlashes")
+mesh = ExtResource("7_ijxbh")
+
+[node name="SmReticleRotating" type="MeshInstance3D" parent="SmSlashes" unique_id=930683213]
+material_override = SubResource("Mat_SmReticle")
+mesh = ExtResource("4_dqp6n")
+
+[node name="Cockpit_Assembly" parent="." unique_id=977087303 instance=ExtResource("139_sgf3u")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, 0, 0)

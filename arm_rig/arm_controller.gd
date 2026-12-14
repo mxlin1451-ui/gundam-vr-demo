@@ -6,7 +6,11 @@ extends Node3D
 
 @export_group("素材")
 ## 集中素材配置；留空时从 config/game_assets.tres 读取默认素材。
-@export var assets: GameAssets
+@export var assets: GameAssets:
+	set(value):
+		assets = value
+		_watch_assets()
+		_queue_editor_refresh()
 @export_group("尺寸与安装")
 ## 手臂模型场景，需包含现有命名约定的 Skeleton3D、手臂、步枪和盾牌网格。
 ## 留空时从素材配置读取；更换后会重建骨架。
@@ -241,6 +245,7 @@ var write_script_defaults: Callable = _write_script_defaults
 
 const TUNABLE_PARAMETERS: Array[String] = ["arm_length_m", "left_shoulder", "right_shoulder", "rest_wrist_ratio", "rest_hand_degrees", "elbow_min_degrees", "elbow_max_degrees", "shoulder_cone_degrees", "shoulder_cone_axis", "wrist_pitch_degrees", "wrist_yaw_degrees", "twist_neutral_degrees", "twist_min_degrees", "twist_max_degrees", "reach_max_ratio", "reach_min_ratio", "soft_limit_fraction", "left_elbow_pole", "hand_roll_degrees", "bounds_margin_m"]
 signal preview_changed
+var _observed_assets: GameAssets
 var _editor_refresh_pending: bool = false
 var _built_shape: Array = []
 var animation_pose: Skeleton3D
@@ -281,6 +286,7 @@ var _last_right_saber: bool = false
 
 
 func _ready() -> void:
+	_watch_assets()
 	if Engine.is_editor_hint():
 		_queue_editor_refresh()
 	else:
@@ -288,6 +294,17 @@ func _ready() -> void:
 		reset_to_rest()
 		# The XR adapter updates targets at priority 0; animation/recoil runs afterwards.
 		process_priority = 100
+
+
+func _watch_assets() -> void:
+	var source: GameAssets = assets if assets != null else GameAssets.default_assets()
+	if _observed_assets == source:
+		return
+	if _observed_assets != null and _observed_assets.changed.is_connected(_queue_editor_refresh):
+		_observed_assets.changed.disconnect(_queue_editor_refresh)
+	_observed_assets = source
+	if _observed_assets != null:
+		_observed_assets.changed.connect(_queue_editor_refresh)
 
 
 func _queue_editor_refresh() -> void:

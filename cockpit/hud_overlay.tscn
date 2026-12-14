@@ -1,0 +1,16 @@
+[gd_scene format=3 uid="uid://bf63ywsd2eui4"]
+
+[ext_resource type="Script" path="res://cockpit/hud_overlay.gd" id="1_overlay"]
+[ext_resource type="Texture2D" uid="uid://ds4dgjk3j5kob" path="res://Image/Aim_transparent.png" id="2_aim"]
+
+[node name="HudOverlay" type="CanvasLayer" unique_id=1179043551]
+script = ExtResource("1_overlay")
+
+[node name="Reticle" type="TextureRect" parent="." unique_id=846935981]
+custom_minimum_size = Vector2(48, 48)
+offset_right = 48.0
+offset_bottom = 48.0
+mouse_filter = 2
+texture = ExtResource("2_aim")
+expand_mode = 1
+stretch_mode = 5

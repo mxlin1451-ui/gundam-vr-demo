@@ -100,7 +100,7 @@ func _run() -> void:
 	body.freeze = true
 	root.add_child(scene)
 	var commands = body.flight_input
-	var hud: Hud = body.get_node("CockpitInterior/SeatEyeRef/HUD_Sphere")
+	var hud: Hud = body.get_node("CockpitInterior/HUD_Sphere")
 	check(hud.flight_input == commands and hud.aim_settings == commands.aim_settings, "scene shares the same input and deadzone resource")
 	check(not hud._center.visible and not hud._deadzone.visible, "missing art is hidden")
 	# 内存测试纹理只验证资源接线，不作为产品 UI 素材保存。

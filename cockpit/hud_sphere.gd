@@ -1,24 +1,25 @@
 extends Node3D
 ## Spherical marker layer (far HUD). Markers sit on a sphere of hud_radius around this node,
-## which is the seat eye reference. Reads target positions only; never writes flight state.
+## anchored to the cockpit. Reads target positions only; never writes flight state.
 ## 图形只使用可替换的 Texture2D；无贴图时隐藏，不生成占位 UI 图案。
 
-const TARGET_GROUP := &"hud_target"
+const Tracker = preload("res://cockpit/target_tracker.gd")
+const TargetMarker = preload("res://cockpit/hud_target_marker.gd")
+const LockTransition = preload("res://cockpit/lock_transition.tscn")
 const AimSettings = preload("res://cockpit/aim_settings.gd")
 const FlightInput = preload("res://debug_flight/flight_input.gd")
 
 @export var flight_input: FlightInput
 @export var aim_settings: AimSettings
 @export var hud_radius: float = 2.0
-@export var radar_range: float = 1000.0
+@export var tracker: Tracker
 @export var aim_direction: Vector3 = Vector3.FORWARD
-@export var locked_target_name: StringName = &""
 @export var show_deadzone: bool = true
-@export var melee_range: float = 30.0
-## 机体，用于读取速度（Motion 层）；俯仰与滚转取自 HUD 自身朝向。
+## 机体刚体，用于读取速度（SPEED 动画）；为空时速度按 0 处理。
 @export var body: RigidBody3D
-@export_group("HUD Layers")
-@export var layers: Array[HudLayer] = []
+## 中央准星和内侧双曲线随机体同向滚转。最外侧弧形刻度固定在座舱内。
+@export var rotating_reticle: MeshInstance3D
+@export var animations: Array[HudAnimation] = []
 @export_group("HUD Art / Transparent Textures")
 @export var center_texture: Texture2D
 @export var reticle_texture: Texture2D
@@ -26,89 +27,167 @@ const FlightInput = preload("res://debug_flight/flight_input.gd")
 @export var roll_texture: Texture2D
 @export var frame_texture: Texture2D
 @export var lock_texture: Texture2D
-@export var melee_lock_texture: Texture2D
+@export var tracking_texture: Texture2D
+@export var locked_reticle_texture: Texture2D
 ## 箭头素材默认朝上，运行时旋转指向目标。
 @export var arrow_texture: Texture2D
 @export_group("HUD Art / Size in Metres")
 @export var center_size := Vector2(0.05, 0.05)
-@export var reticle_size := Vector2(0.12, 0.12)
+@export var reticle_size := Vector2(0.23, 0.23)
 @export var roll_size := Vector2(0.6, 0.02)
-@export var frame_size := Vector2(0.12, 0.12)
+@export var frame_size := Vector2(0.08, 0.07)
 @export var lock_size := Vector2(0.2, 0.2)
-@export var melee_lock_size := Vector2(0.2, 0.2)
-@export var arrow_size := Vector2(0.08, 0.14)
+@export var melee_lock_size := Vector2(0.5, 0.5)
+@export var arrow_size := Vector2(0.08, 0.08)
 
 var _mats: Dictionary = {}
-var _markers: Array[Node3D] = []
-var _arrows: Array[MeshInstance3D] = []
+var _markers: Array[TargetMarker] = []
+var _primary: Node3D
+var _double_v: MeshInstance3D
+var _subject: Node3D
 var _center: MeshInstance3D
 var _reticle: MeshInstance3D
 var _deadzone: MeshInstance3D
 var _roll_scale: MeshInstance3D
 var _deadzone_geometry_key := Vector3.ZERO
-var _layer_mats: Array[StandardMaterial3D] = []
-var _layer_frames := PackedInt32Array()
-var _layer_phase := PackedFloat32Array()
+var _anim_phase := PackedFloat32Array()
+var _anim_frame := PackedInt32Array()
 
 
 func _ready() -> void:
 	_resolve_aim_settings()
+	var assets := GameAssets.default_assets()
+	if assets != null and tracker != null:
+		if reticle_texture == null:
+			reticle_texture = assets.reticle_texture
+		if frame_texture == null:
+			frame_texture = assets.frame_texture
+		if lock_texture == null:
+			lock_texture = assets.lock_texture
+		if tracking_texture == null:
+			tracking_texture = assets.tracking_texture
+		if locked_reticle_texture == null:
+			locked_reticle_texture = assets.locked_reticle_texture
+		if arrow_texture == null:
+			arrow_texture = assets.arrow_texture
 	_center = _quad(center_size, &"center", Color.WHITE)
-	_reticle = _quad(reticle_size, &"reticle", Color.WHITE)
+	_reticle = _quad(reticle_size * (512.0 / 286.0), &"reticle", Color.WHITE)
 	_roll_scale = _quad(roll_size, &"roll", Color.WHITE)
 	_deadzone = MeshInstance3D.new()
 	for node in [_center, _reticle, _roll_scale, _deadzone]:
 		add_child(node)
+	if tracker != null:
+		_setup_targets()
 	_update_art()
 	_place(_center, Vector3.FORWARD)
 	_update_roll_scale()
-	_build_layers()
+	_anim_phase.resize(animations.size())
+	_anim_phase.fill(0.0)
+	_anim_frame.resize(animations.size())
+	_anim_frame.fill(-1)
 
 
 func _process(delta: float) -> void:
 	_update_art()
 	_place(_center, Vector3.FORWARD)
 	_update_roll_scale()
-	_place(_reticle, current_aim_direction())
-	_reticle.visible = reticle_texture != null and (flight_input == null or (flight_input.controls_enabled and flight_input.saber_stance < 0.5))
-	_update_targets()
-	_update_layers(delta)
+	var direction := current_aim_direction()
+	var active := flight_input == null or (flight_input.controls_enabled and flight_input.saber_stance < 0.5
+		and (not flight_input.xr_active or flight_input.aim_pose_valid))
+	_place(_reticle, direction)
+	_reticle.visible = reticle_texture != null and active
+	if tracker != null:
+		_update_targets(delta, direction if active else Vector3.ZERO)
+	_update_animations(delta)
 
 
-func _update_targets() -> void:
-	var targets := get_tree().get_nodes_in_group(TARGET_GROUP)
-	_ensure_pool(targets.size())
-	for i in _markers.size():
-		_markers[i].visible = false
-		_arrows[i].visible = false
-	var half := _deadzone_half()
-	for i in targets.size():
-		var target := targets[i] as Node3D
-		var rel := to_local(target.global_position)
-		var distance := rel.length()
-		if distance <= 0.0 or distance > radar_range:
+## 按各层动画类型切换材质贴图：TIME 按秒、SPEED 按速度累积相位、PITCH 按俯仰角选帧。
+func _update_animations(delta: float) -> void:
+	var speed_ratio := body.linear_velocity.length() * 3.6 / 1000.0 if body != null else 0.0
+	var pitch_deg := rad_to_deg(asin(clampf((-global_basis.z).y, -1.0, 1.0)))
+	for i in animations.size():
+		var anim: HudAnimation = animations[i]
+		if anim == null or anim.material == null or anim.frames.is_empty():
 			continue
-		var dir := rel / distance
-		var locked := target.name == locked_target_name
-		var inside := in_deadzone(dir, half)
-		if inside or (locked and dir.z < 0.0):
-			var marker := _markers[i]
-			_place(marker, dir)
-			marker.visible = true
-			var frame := marker.get_node("Frame") as Node3D
-			frame.visible = not locked and frame_texture != null
-			var melee := distance <= melee_range
-			var lock := marker.get_node("Lock") as Node3D
-			lock.visible = locked and not melee and lock_texture != null
-			var melee_lock := marker.get_node("MeleeLock") as Node3D
-			melee_lock.visible = locked and melee and melee_lock_texture != null
-			var label := marker.get_node("Label") as Label3D
-			label.text = "%d m" % roundi(distance)
-		if not inside:
-			var edge := edge_point(dir, half)
-			var arrow := _arrows[i]
-			_place(arrow, dir_from_screen(edge), atan2(-edge.x, edge.y))
-			arrow.visible = arrow_texture != null
+		var count := anim.frames.size()
+		var frame := 0
+		match anim.playback:
+			HudAnimation.Playback.TIME:
+				_anim_phase[i] = fposmod(_anim_phase[i] + delta * anim.frame_rate, count)
+				frame = floori(_anim_phase[i])
+			HudAnimation.Playback.SPEED:
+				_anim_phase[i] = fposmod(_anim_phase[i] + delta * anim.frame_rate * speed_ratio, count)
+				frame = floori(_anim_phase[i])
+			HudAnimation.Playback.PITCH:
+				frame = HudAnimation.pitch_frame(pitch_deg, anim.pitch_cycle_deg, count)
+		if frame != _anim_frame[i]:
+			_anim_frame[i] = frame
+			anim.material.albedo_texture = anim.frames[frame]
+
+
+func _setup_targets() -> void:
+	for i in Tracker.MAX_TARGETS:
+		var marker := TargetMarker.new()
+		marker.setup(self)
+		add_child(marker)
+		_markers.append(marker)
+	_primary = LockTransition.instantiate()
+	add_child(_primary)
+	_primary.melee.external_clock = true
+	_primary.subject_mark.texture = tracking_texture
+	_primary.hide()
+	_double_v = _quad(lock_size * (0.48 * 512.0 / 146.0), &"tracking", Color.WHITE)
+	_double_v.sorting_offset = 0.002
+	add_child(_double_v)
+	_double_v.hide()
+
+
+func returning_to_range() -> bool:
+	return not _primary.in_melee and _primary.transition.is_playing() and _primary.transition.animation != _primary.AIM
+
+
+func _update_targets(delta: float, aim: Vector3) -> void:
+	var half := _deadzone_half()
+	var axis := flight_input.target_switch.x if flight_input != null else 0.0
+	tracker.advance(delta, self, aim, axis, _primary.melee.is_visible_in_tree(), returning_to_range())
+	if _subject != tracker.subject or (tracker.subject == null and (_primary.is_locked or _primary.in_melee)):
+		_primary.reset_ranged()
+		_subject = tracker.subject
+	_primary.set_melee(tracker.in_melee)
+	var locked := tracker.state == Tracker.State.LOCKED
+	if locked and not _primary.is_locked:
+		if tracker.in_melee:
+			_primary.complete_melee_lock()
+		else:
+			_primary.complete_ranged_lock()
+	var animated: bool = tracker.in_melee or _primary.transition.is_playing()
+	var show_primary := false
+	var show_v := false
+	for i in _markers.size():
+		var entry := tracker.contacts[i]
+		var marker := _markers[i]
+		if entry.source == null or entry.direction.is_zero_approx():
+			marker.hide()
+			continue
+		var primary := entry.source == tracker.subject
+		marker.display(self, entry, primary, primary and animated, half)
+		if not primary or entry.direction.z >= 0.0:
+			continue
+		show_primary = animated
+		if animated:
+			_place(_primary, entry.direction)
+			_primary.scale = Vector3.ONE * (melee_lock_size.x / (386.0 * _primary.melee.pixel_size))
+		# 主体双 V 独立于完成帧。远程追踪时仅在框内向下归位。
+		show_v = not animated and tracking_texture != null
+		if show_v:
+			_place(_double_v, entry.direction)
+			var progress := 1.0 if locked else clampf(tracker.elapsed / Tracker.HOLD, 0.0, 1.0)
+			_double_v.position += _double_v.basis.y * lock_size.y * 0.1 * (1.0 - progress)
+	_primary.visible = show_primary
+	_double_v.visible = show_v
+	_reticle.visible = _reticle.visible and not animated
+	if locked and locked_reticle_texture != null:
+		_mats[&"reticle"].albedo_texture = locked_reticle_texture
 
 
 ## 准星射线上距离 distance 处的世界坐标，供武器弹道取第二点。
@@ -119,35 +198,6 @@ func get_aim_point(distance: float) -> Vector3:
 func current_aim_direction() -> Vector3:
 	# 武器直接读取本物理步输入，不依赖 HUD 的渲染帧更新顺序。
 	return flight_input.aim_direction if flight_input != null else aim_direction.normalized()
-
-
-func _ensure_pool(count: int) -> void:
-	while _markers.size() < count:
-		var marker := Node3D.new()
-		var frame := _quad(frame_size, &"frame", Color.WHITE)
-		frame.name = "Frame"
-		var lock := _quad(lock_size, &"lock", Color.WHITE)
-		lock.name = "Lock"
-		lock.visible = false
-		var melee_lock := _quad(melee_lock_size, &"melee_lock", Color.WHITE)
-		melee_lock.name = "MeleeLock"
-		melee_lock.visible = false
-		var label := Label3D.new()
-		label.name = "Label"
-		label.pixel_size = 0.001
-		label.font_size = 32
-		label.position = Vector3(0.12, -0.12, 0.0)
-		label.modulate = Color(0.65, 0.93, 1.0)
-		marker.add_child(frame)
-		marker.add_child(lock)
-		marker.add_child(melee_lock)
-		marker.add_child(label)
-		add_child(marker)
-		_markers.append(marker)
-		var arrow := _quad(arrow_size, &"arrow", Color.WHITE)
-		arrow.visible = false
-		add_child(arrow)
-		_arrows.append(arrow)
 
 
 ## 只生成贴图的球面承载网格与 UV；矩形框图案来自美术贴图。
@@ -201,7 +251,7 @@ func _texture_for(key: StringName) -> Texture2D:
 		&"roll": return roll_texture
 		&"frame": return frame_texture
 		&"lock": return lock_texture
-		&"melee_lock": return melee_lock_texture
+		&"tracking": return tracking_texture
 		&"arrow": return arrow_texture
 	return null
 
@@ -226,6 +276,9 @@ func _update_art() -> void:
 ## 滚转刻度：零点始终指向世界上方在座舱中的方向，刻度随机体倾斜转动。
 func _update_roll_scale() -> void:
 	var roll := roll_angle()
+	if rotating_reticle != null:
+		# roll 是世界上方在座舱内的角度。坡度线随实际机体滚转同向转动。
+		rotating_reticle.rotation.z = -roll
 	var pitch := deg_to_rad(25.0)
 	var dir := Basis(Vector3.BACK, roll) * Vector3(0.0, sin(pitch), -cos(pitch))
 	_place(_roll_scale, dir, roll)
@@ -234,61 +287,6 @@ func _update_roll_scale() -> void:
 func roll_angle() -> float:
 	var up := global_basis.inverse() * Vector3.UP
 	return atan2(-up.x, up.y)
-
-
-func _build_layers() -> void:
-	_layer_mats.clear()
-	_layer_frames.resize(layers.size())
-	_layer_phase.resize(layers.size())
-	for i in layers.size():
-		_layer_frames[i] = -1
-		_layer_phase[i] = 0.0
-		var layer: HudLayer = layers[i]
-		if layer == null:
-			_layer_mats.append(null)
-			continue
-		var mat := _material(_layer_tint(layer))
-		mat.cull_mode = layer.cull_mode
-		mat.render_priority = layer.sort_priority
-		if layer.additive:
-			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		if not layer.frames.is_empty():
-			mat.albedo_texture = layer.frames[0]
-		mat.albedo_color = _layer_tint(layer) if mat.albedo_texture != null else Color(0, 0, 0, 0)
-		var node := MeshInstance3D.new()
-		node.name = layer.layer_name
-		node.mesh = layer.mesh
-		node.material_override = mat
-		add_child(node)
-		_layer_mats.append(mat)
-
-
-func _layer_tint(layer: HudLayer) -> Color:
-	return layer.tint * layer.tint_scale if layer.tinted else layer.tint
-
-
-## 按各层动画类型切换纹理：TIME 按秒、SPEED 按速度累积相位、PITCH 按俯仰角选帧。
-func _update_layers(delta: float) -> void:
-	var speed_ratio := body.linear_velocity.length() * 3.6 / 1000.0 if body != null else 0.0
-	var pitch_deg := rad_to_deg(asin(clampf((-global_basis.z).y, -1.0, 1.0)))
-	for i in layers.size():
-		var layer: HudLayer = layers[i]
-		if layer == null or layer.frames.is_empty():
-			continue
-		var count := layer.frames.size()
-		var frame := 0
-		match layer.animation:
-			HudLayer.Animation.TIME:
-				_layer_phase[i] = fposmod(_layer_phase[i] + delta * layer.frame_rate, count)
-				frame = floori(_layer_phase[i])
-			HudLayer.Animation.SPEED:
-				_layer_phase[i] = fposmod(_layer_phase[i] + delta * layer.frame_rate * speed_ratio, count)
-				frame = floori(_layer_phase[i])
-			HudLayer.Animation.PITCH:
-				frame = HudLayer.pitch_frame(pitch_deg, layer.pitch_cycle_deg, count)
-		if frame != _layer_frames[i]:
-			_layer_frames[i] = frame
-			_layer_mats[i].albedo_texture = layer.frames[frame]
 
 
 func _place(node: Node3D, dir: Vector3, spin: float = 0.0) -> void:

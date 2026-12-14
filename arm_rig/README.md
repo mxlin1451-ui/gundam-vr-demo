@@ -39,6 +39,12 @@ Rest Wrist Ratio 校准为 (0.08, −0.3, −0.65)，对应静止手腕相对肩
 
 算法先限制手柄相对扭转，再叠加模型中立角；前臂与手部一起旋转，手腕位置和肘肩位置不变。Hand Roll Degrees 仍只控制手掌相对模型的固定朝向，不用于修正前臂。原始 Pose 与飞控 Roll 不受这两个模型参数影响。运行诊断中 twist_degrees 保留相对角，twist_total_degrees 为加上左右中立角后的总角。
 
+## 素材配置与保存
+
+ArmRig 的 Assets 直接引用 `res://config/game_assets.tres`。展开检查器中的 Assets，或打开该资源，可修改 Arms Model、HUD 贴图、武器着色器及 Aim Settings；保存该资源后写入 `.tres`，共享此资源的场景会一起使用新配置。需要单独配置时，先将 Assets 设为独立资源并保存。ArmRig 的 Model Scene 非空时优先使用该覆盖值。
+
+替换 Assets 或修改其中的 Arms Model 会自动刷新编辑器预览；清空 Arms Model 且没有 Model Scene 覆盖时不显示模型。ArmRig 场景默认开启 Debug Preview；关闭该选项会隐藏编辑器预览，不影响运行时模型。臂长、肩点及关节限位仍是 ArmRig 节点参数，正常保存场景即可。
+
 ## 检查器调试（不运行）
 
 项目已启用 Arm Pose Debugger 插件（addons/arm_debug）。打开飞行场景并选中 ArmRig，在 3D 视图中调节；若旧编辑器未刷新插件，重新打开项目。生成的骨架不保存进场景，调试线与拖动控制点由插件绘制，不需要单独选择内部 Mesh。
