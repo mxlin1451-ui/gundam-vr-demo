@@ -119,7 +119,7 @@ func _run() -> void:
 	var saved_scale: float = hud.aim_settings.deadzone_scale
 	hud.aim_settings.deadzone_scale = 0.4
 	hud._process(0.0)
-	check(hud._deadzone.mesh != mesh_before and hud._deadzone_half().is_equal_approx(commands.aim_settings.deadzone_half()), "HUD geometry and flight deadzone update together")
+	check(hud._deadzone.mesh == mesh_before and hud.aim_settings.window_half != Vector2.ZERO and hud._deadzone_half().is_equal_approx(commands.aim_settings.deadzone_half()), "window geometry overrides legacy scale for both HUD and flight")
 	var vertices: PackedVector3Array = hud._deadzone.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	for vertex in vertices:
 		check(is_equal_approx(vertex.length(), hud.hud_radius), "deadzone texture carrier stays on sphere")

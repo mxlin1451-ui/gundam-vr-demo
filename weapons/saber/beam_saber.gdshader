@@ -4,6 +4,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform float noise_strength : hint_range(0.0, 1.0) = 0.45;
 uniform float noise_scale : hint_range(1.0, 40.0) = 3.0;
 uniform float noise_speed : hint_range(0.0, 8.0) = 5;
+instance uniform vec4 tint : source_color = vec4(0.09, 1.0, 0.23, 1.0);
 
 float hash(float value) {
 	value = fract(value * 0.1031);
@@ -30,7 +31,7 @@ void fragment() {
 	float core = (1.0 - smoothstep(0.07*intensity, 0.20*intensity, across))*intensity;
 	float halo = (1.0 - smoothstep(0.0, intensity, across))*intensity;
 	float brightness = 1.0 + (broad_noise + fine_noise - 1.0) * noise_strength * 0.4;
-	ALBEDO = mix(vec3(0.95, 0.045, 0.34), vec3(1.0, 0.92, 0.98), core) * brightness;
+	ALBEDO = mix(tint.rgb, vec3(1.0), min(core, 1.0)) * brightness;
 	float edge_fade = 1.0 - smoothstep(0.85, 1.0, abs(UV.y * 2.0 - 1.0));
 	ALPHA = max(core, halo * halo * 0.65) * edge_fade * smoothstep(0.0, 0.035, UV.x);
 }

@@ -263,6 +263,8 @@ var skeleton: Skeleton3D
 var arm_mesh: MeshInstance3D
 var rifle_mesh: MeshInstance3D
 var shield_mesh: MeshInstance3D
+var holding_shield := false
+var _guard_weight := 0.0
 var raw_left_pose := Transform3D.IDENTITY
 var raw_right_pose := Transform3D.IDENTITY
 var has_targets: bool = false
@@ -987,7 +989,17 @@ func evaluate_pose(delta: float) -> void:
 		if not _is_chain_bone(bone): skeleton.reset_bone_pose(bone)
 	_animation_bones.clear()
 	_configure_arms()
-	if not _chain_owned(arms[0]): _solve(arms[0], raw_left_pose if has_targets else _rest_target(0))
+	_guard_weight = move_toward(_guard_weight, float(holding_shield), delta * 6.0)
+	if not _chain_owned(arms[0]):
+		var left := raw_left_pose if has_targets else _rest_target(0)
+		if _guard_weight > 0.0:
+			var guard := _rest_target(0)
+			guard.origin = left_shoulder + Vector3(0.50, -0.05, -0.50) * arm_length_m
+			# 盾随左前臂，肘向前送使前臂横跨座舱。
+			arms[0].pole = arms[0].pole.lerp(Vector3(-1, 0, -1).normalized(), _guard_weight)
+			guard.basis = Basis(Vector3.FORWARD, PI / 2.0) * guard.basis
+			left = left.interpolate_with(guard, _guard_weight)
+		_solve(arms[0], left)
 	if not _chain_owned(arms[1]): _solve_right(delta)
 	for bone in _bone_owners:
 		skeleton.set_bone_pose(bone, _bone_owners[bone].pose)

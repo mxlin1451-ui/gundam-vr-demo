@@ -1,5 +1,11 @@
 [gd_resource type="OpenXRActionMap" format=3 uid="uid://c1lnhdv3qfkyj"]
 
+[sub_resource type="OpenXRAction" id="Flight_heave"]
+resource_name = "heave"
+localized_name = "heave"
+action_type = 0
+toplevel_paths = PackedStringArray("/user/hand/right")
+
 [sub_resource type="OpenXRAction" id="OpenXRAction_6ivru"]
 resource_name = "trigger"
 localized_name = "Trigger"
@@ -211,7 +217,11 @@ toplevel_paths = PackedStringArray("/user/hand/left")
 [sub_resource type="OpenXRActionSet" id="OpenXRActionSet_ngwcy"]
 resource_name = "godot"
 localized_name = "Godot action set"
-actions = [SubResource("OpenXRAction_6ivru"), SubResource("OpenXRAction_vfhwq"), SubResource("OpenXRAction_5w03k"), SubResource("OpenXRAction_typ1r"), SubResource("OpenXRAction_clvbf"), SubResource("OpenXRAction_5bppb"), SubResource("OpenXRAction_3k6la"), SubResource("OpenXRAction_i8esw"), SubResource("OpenXRAction_um1hv"), SubResource("OpenXRAction_oqnsu"), SubResource("OpenXRAction_r5bl7"), SubResource("OpenXRAction_ytptc"), SubResource("OpenXRAction_iphn4"), SubResource("OpenXRAction_3p2as"), SubResource("OpenXRAction_wdehm"), SubResource("OpenXRAction_clfly"), SubResource("OpenXRAction_e1frq"), SubResource("OpenXRAction_l7aq8"), SubResource("OpenXRAction_oi0ij"), SubResource("OpenXRAction_m08eo"), SubResource("OpenXRAction_c4j1d"), SubResource("OpenXRAction_sopde"), SubResource("OpenXRAction_sow2k"), SubResource("Flight_move_horizontal"), SubResource("Flight_pitch_yaw"), SubResource("Flight_shield"), SubResource("Flight_dodge"), SubResource("Flight_attitude_clutch"), SubResource("Flight_thruster_boost"), SubResource("Flight_fire_primary"), SubResource("Flight_saber_stance"), SubResource("Flight_target_switch"), SubResource("Flight_recenter"), SubResource("Flight_sas_toggle"), SubResource("Flight_dodge_click"), SubResource("Flight_dodge_tap")]
+actions = [SubResource("Flight_heave"), SubResource("OpenXRAction_6ivru"), SubResource("OpenXRAction_vfhwq"), SubResource("OpenXRAction_5w03k"), SubResource("OpenXRAction_typ1r"), SubResource("OpenXRAction_clvbf"), SubResource("OpenXRAction_5bppb"), SubResource("OpenXRAction_3k6la"), SubResource("OpenXRAction_i8esw"), SubResource("OpenXRAction_um1hv"), SubResource("OpenXRAction_oqnsu"), SubResource("OpenXRAction_r5bl7"), SubResource("OpenXRAction_ytptc"), SubResource("OpenXRAction_iphn4"), SubResource("OpenXRAction_3p2as"), SubResource("OpenXRAction_wdehm"), SubResource("OpenXRAction_clfly"), SubResource("OpenXRAction_e1frq"), SubResource("OpenXRAction_l7aq8"), SubResource("OpenXRAction_oi0ij"), SubResource("OpenXRAction_m08eo"), SubResource("OpenXRAction_c4j1d"), SubResource("OpenXRAction_sopde"), SubResource("OpenXRAction_sow2k"), SubResource("Flight_move_horizontal"), SubResource("Flight_pitch_yaw"), SubResource("Flight_shield"), SubResource("Flight_dodge"), SubResource("Flight_attitude_clutch"), SubResource("Flight_thruster_boost"), SubResource("Flight_fire_primary"), SubResource("Flight_saber_stance"), SubResource("Flight_target_switch"), SubResource("Flight_recenter"), SubResource("Flight_sas_toggle"), SubResource("Flight_dodge_click"), SubResource("Flight_dodge_tap")]
+
+[sub_resource type="OpenXRIPBinding" id="Vive_heave"]
+action = SubResource("Flight_heave")
+binding_path = "/user/hand/right/input/menu/click"
 
 [sub_resource type="OpenXRIPBinding" id="Vive_Flight_move_horizontal_left"]
 action = SubResource("Flight_move_horizontal")
@@ -283,7 +293,7 @@ binding_path = "/user/hand/left/input/trackpad/touch"
 
 [sub_resource type="OpenXRInteractionProfile" id="Flight_vive"]
 interaction_profile_path = "/interaction_profiles/htc/vive_controller"
-bindings = [SubResource("Vive_Flight_move_horizontal_left"), SubResource("Vive_Flight_pitch_yaw_right"), SubResource("Vive_Flight_attitude_clutch_left"), SubResource("Vive_Flight_shield_left"), SubResource("Vive_Flight_fire_primary_right"), SubResource("Vive_Flight_saber_stance_right"), SubResource("Vive_OpenXRAction_c4j1d_left"), SubResource("Vive_OpenXRAction_c4j1d_right"), SubResource("Vive_OpenXRAction_m08eo_left"), SubResource("Vive_OpenXRAction_m08eo_right"), SubResource("Vive_OpenXRAction_oi0ij_left"), SubResource("Vive_OpenXRAction_oi0ij_right"), SubResource("Vive_OpenXRAction_sow2k_left"), SubResource("Vive_OpenXRAction_sow2k_right"), SubResource("Vive_sas_toggle"), SubResource("Vive_dodge_click"), SubResource("Vive_dodge_tap")]
+bindings = [SubResource("Vive_heave"), SubResource("Vive_Flight_move_horizontal_left"), SubResource("Vive_Flight_pitch_yaw_right"), SubResource("Vive_Flight_attitude_clutch_left"), SubResource("Vive_Flight_shield_left"), SubResource("Vive_Flight_fire_primary_right"), SubResource("Vive_Flight_saber_stance_right"), SubResource("Vive_OpenXRAction_c4j1d_left"), SubResource("Vive_OpenXRAction_c4j1d_right"), SubResource("Vive_OpenXRAction_m08eo_left"), SubResource("Vive_OpenXRAction_m08eo_right"), SubResource("Vive_OpenXRAction_oi0ij_left"), SubResource("Vive_OpenXRAction_oi0ij_right"), SubResource("Vive_OpenXRAction_sow2k_left"), SubResource("Vive_OpenXRAction_sow2k_right"), SubResource("Vive_sas_toggle"), SubResource("Vive_dodge_click"), SubResource("Vive_dodge_tap")]
 
 [sub_resource type="OpenXRIPBinding" id="OpenXRIPBinding_v2kct_shield"]
 action = SubResource("Flight_shield")

@@ -1,6 +1,7 @@
 extends Node3D
 ## 一个热源一个节点。箭头与图案共用名额，外框按距离替换。
 
+const Combat = preload("res://weapons/combat.gd")
 const Tracker = preload("res://cockpit/target_tracker.gd")
 var radar: MeshInstance3D
 var ranged: MeshInstance3D
@@ -10,13 +11,13 @@ var _metres := -1
 
 
 func setup(hud) -> void:
-	radar = hud._quad(hud.frame_size, &"frame", Color.WHITE)
+	radar = hud._quad(hud.frame_size, &"frame", Combat.GreenPath)
 	# 512 方图的有效框宽约 310 像素。
-	ranged = hud._quad(hud.lock_size * (512.0 / 310.0), &"lock", Color.WHITE)
-	arrow = hud._quad(hud.arrow_size, &"arrow", Color.WHITE)
+	ranged = hud._quad(hud.lock_size * (512.0 / 310.0), &"lock", Combat.GreenPath)
+	arrow = hud._quad(hud.arrow_size, &"arrow", Combat.GreenPath)
 	label.pixel_size = 0.001
 	label.font_size = 32
-	label.modulate = Color(0.65, 0.93, 1.0)
+	label.modulate = Combat.GreenPath
 	for node in [radar, ranged, arrow, label]:
 		add_child(node)
 	hide()

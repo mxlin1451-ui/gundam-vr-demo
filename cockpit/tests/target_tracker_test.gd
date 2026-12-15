@@ -42,6 +42,8 @@ func _scan() -> void:
 
 func _run() -> void:
 	var scene = load("res://debug_flight/debug_flight.tscn").instantiate()
+	# Isolate the fixture group from the live opponent in the flight scene.
+	scene.get_node("EnemyMS").hide()
 	var body = scene.get_node("MechaPlayer")
 	body.freeze = true
 	var targets = scene.get_node("HudTestTargets")

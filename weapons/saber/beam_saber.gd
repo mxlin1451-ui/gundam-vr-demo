@@ -1,6 +1,9 @@
 extends Node3D
 
 const MotionStates = preload("res://debug_flight/motion_states.gd")
+const Combat = preload("res://weapons/combat.gd")
+const MIN_SWING_SPEED := 2.0
+const MIN_SWING_ARC := 0.3
 
 # Mount coordinates in the imported GLB, whose blade mesh origin is away from the emitter.
 const EMITTER := Vector3(0.0, 16.31281, 0.11518)
@@ -30,9 +33,14 @@ var _ignition := 0.0
 var _active := false
 var _holstered_rifle: MeshInstance3D
 var _hand_offset := Transform3D.IDENTITY
+var _swing_arc := 0.0
+var _hit_this_motion := false
+var _last_tip := Vector3.ZERO
 
 
 func _ready() -> void:
+	_blade_pivot.get_node("Blade").set_instance_shader_parameter("tint", Combat.PLAYER_FX)
+	_hitbox.collision_mask = Combat.ENEMY_LAYER
 	# The saved sword placement is authored against the rig's initial hand pose.
 	# Capture before XR input changes the hand, including the sword's authored scale.
 	if arm_controller != null and not arm_controller.arms.is_empty():
@@ -71,6 +79,61 @@ func _process(delta: float) -> void:
 	_blade_pivot.scale.y = maxf(0.001, ease(_ignition, 0.5))
 	if _ignition >= 1.0:
 		_update_trail(delta)
+
+
+func _physics_process(delta: float) -> void:
+	if motion_states == null or motion_states.flight_input == null:
+		return
+	var input := motion_states.flight_input
+	var body := get_parent() as Node3D
+	if not _active or _ignition < 1.0 or not input.controls_enabled or body.hp <= 0:
+		_reset_motion()
+		return
+	var speed := input.right_hand_local_velocity.length() if input.right_hand_pose_valid else 0.0
+	if not input.melee_assist and speed < MIN_SWING_SPEED:
+		_reset_motion()
+		return
+	if _hit_this_motion:
+		return
+	_swing_arc += speed * delta
+	var tip := _model.to_global(TIP)
+	var last := _last_tip
+	_last_tip = tip
+	if not input.melee_assist and _swing_arc < MIN_SWING_ARC:
+		return
+	# Test the blade and its previous tip path. A held input only scores once.
+	var enemy := _contact(_model.to_global(EMITTER), tip)
+	if enemy == null and not last.is_zero_approx():
+		enemy = _contact(last, tip)
+	if enemy == null and input.melee_assist and body.tracker != null:
+		# The assist closes to contact distance. The 30 m approach alone deals no damage.
+		var subject = body.tracker.subject
+		if is_instance_valid(subject) and body.tracker.in_melee:
+			var forward := -body.global_basis.z
+			var reach := _model.to_global(EMITTER).distance_to(tip) + 1.0
+			var front := _contact(body.global_position, body.global_position + forward * reach)
+			if front == subject:
+				enemy = front
+	if enemy != null:
+		_hit_this_motion = true
+		enemy.receive_hit(Combat.DAMAGE[Combat.Mode.SABER])
+
+
+func _reset_motion() -> void:
+	_swing_arc = 0.0
+	_hit_this_motion = false
+	_last_tip = Vector3.ZERO
+
+
+func _contact(start: Vector3, finish: Vector3) -> Area3D:
+	var query := PhysicsRayQueryParameters3D.create(start, finish, 1 | Combat.ENEMY_LAYER)
+	query.exclude = [get_parent().get_rid()]
+	query.collide_with_areas = true
+	query.hit_from_inside = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty() and hit.collider is Area3D and hit.collider.has_method("receive_hit"):
+		return hit.collider
+	return null
 
 
 func _set_active(enabled: bool) -> void:
@@ -127,7 +190,7 @@ func _create_ignite_stream() -> void:
 	process.scale_min = 0.5
 	process.scale_max = 1.0
 	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color(0.9, 0.95, 1.0, 0.9), Color(0.2, 0.7, 1.0, 0.0)])
+	fade.colors = PackedColorArray([Color(Combat.PLAYER_FX.lightened(0.4), 0.9), Color(Combat.PLAYER_FX, 0.0)])
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = fade
 	process.color_ramp = ramp
@@ -156,33 +219,12 @@ func _create_sparks() -> void:
 	process.scale_min = 0.45
 	process.scale_max = 1.0
 	var fade := Gradient.new()
-	fade.colors = PackedColorArray([Color(1.0, 0.72, 0.86, 0.9), Color(1.0, 0.1, 0.32, 0.0)])
+	fade.colors = PackedColorArray([Color(Combat.PLAYER_FX.lightened(0.25), 0.9), Color(Combat.PLAYER_FX, 0.0)])
 	var ramp := GradientTexture1D.new()
 	ramp.gradient = fade
 	process.color_ramp = ramp
 	_sparks.process_material = process
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.018, 0.025) * unit
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	material.billboard_keep_scale = true
-	material.vertex_color_use_as_albedo = true
-	var soft_edge := Gradient.new()
-	soft_edge.colors = PackedColorArray([Color.WHITE, Color(1.0, 1.0, 1.0, 0.0)])
-	var texture := GradientTexture2D.new()
-	texture.width = 16
-	texture.height = 16
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
-	texture.gradient = soft_edge
-	material.albedo_texture = texture
-	quad.material = material
-	_sparks.draw_pass_1 = quad
+	_sparks.draw_pass_1 = Combat.spark_mesh(Vector2(0.018, 0.025) * unit)
 	_mount.add_child(_sparks)
 
 
@@ -214,8 +256,8 @@ func _update_trail(delta: float) -> void:
 	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _trail_material)
 	for i in _sample_times.size():
 		var strength := 1.0 - (_clock - _sample_times[i]) / TRAIL_LIFETIME
-		_trail_mesh.surface_set_color(Color(1.0, 0.04, 0.24, 0.0))
+		_trail_mesh.surface_set_color(Color(Combat.PLAYER_FX, 0.0))
 		_trail_mesh.surface_add_vertex(_inner_samples[i])
-		_trail_mesh.surface_set_color(Color(1.0, 0.22, 0.46, 0.36 * strength * strength))
+		_trail_mesh.surface_set_color(Color(Combat.PLAYER_FX, 0.36 * strength * strength))
 		_trail_mesh.surface_add_vertex(_tip_samples[i])
 	_trail_mesh.surface_end()

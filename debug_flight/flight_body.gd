@@ -1,6 +1,9 @@
 extends RigidBody3D
 ## Force-only 6DoF controller; device input belongs in FlightControlSystem.
+const Tracker = preload("res://cockpit/target_tracker.gd")
+const Combat = preload("res://weapons/combat.gd")
 const FlightInput = preload("res://debug_flight/flight_input.gd")
+const ASSIST_STOP_DISTANCE := 7.5
 
 @export var flight_input: FlightInput
 @export var a_max: float = 60.0
@@ -45,7 +48,56 @@ var _dodge_held: bool = false
 var _burst_strength: float = 0.0
 
 
+var hp := Combat.MAX_HP
+var _spawn: Transform3D
+@onready var tracker := get_node_or_null("TargetTracker") as Tracker
+
+
+func receive_hit(damage: int) -> void:
+	if hp <= 0 or damage <= 0 or (flight_input != null and not flight_input.controls_enabled):
+		return
+	hp = maxi(0, hp - damage)
+	if hp == 0:
+		get_tree().create_timer(Combat.RESPAWN_DELAY, false, true).timeout.connect(_respawn)
+
+
+func _respawn() -> void:
+	global_transform = _spawn
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	thrust_command = Vector3.ZERO
+	dodge_remaining = 0.0
+	dodge_cooldown_remaining = 0.0
+	_burst_strength = 0.0
+	energy = energy_capacity
+	hp = Combat.MAX_HP
+	if flight_input != null:
+		flight_input.cancel_cruise()
+	var shield := get_node_or_null("ShieldCollider")
+	if shield != null:
+		shield.durability = shield.MAX_DURABILITY
+	reset_physics_interpolation()
+
+
+func _assist() -> float:
+	if not flight_input.melee_assist or tracker == null or not tracker.in_melee:
+		return -1.0
+	var enemy := tracker.subject
+	if not is_instance_valid(enemy) or not enemy.is_visible_in_tree() or not enemy.can_lock():
+		return -1.0
+	var offset := to_local(enemy.global_position)
+	if offset.length() > Combat.MELEE_RANGE or offset.is_zero_approx():
+		return -1.0
+	var rate := flight_input.omega_max
+	flight_input.target_angular_velocity.y = clampf(atan2(-offset.x, -offset.z) * 4.0, -rate, rate)
+	flight_input.target_angular_velocity.x = clampf(asin(offset.normalized().y) * 4.0, -rate, rate)
+	flight_input.translation_local = offset.normalized()
+	flight_input.translation_raw_local = flight_input.translation_local
+	return maxf(0.0, offset.length() - ASSIST_STOP_DISTANCE)
+
+
 func _ready() -> void:
+	_spawn = global_transform
 	gravity_scale = 0.0
 	can_sleep = false
 	linear_damp_mode = DAMP_MODE_REPLACE
@@ -61,6 +113,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if not is_instance_valid(flight_input):
 		return
 	flight_input.sample_input(state.step)
+	if hp <= 0:
+		state.linear_velocity = Vector3.ZERO
+		state.angular_velocity = Vector3.ZERO
+		return
+	var assist_remaining := _assist()
 	if flight_input.sas_toggle_requested:
 		sas_enabled = not sas_enabled
 	if not energy_limit_enabled:
@@ -81,6 +138,13 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		# Limit the force for this step rather than clamping velocity after integration.
 		var available_acceleration := maxf(0.0, v_burst - velocity_local.dot(_dodge_direction)) / state.step
 		applied_thrust_local = mass * _dodge_direction * minf(acceleration, available_acceleration)
+	elif assist_remaining >= 0.0:
+		# Reserve braking distance so a held assist stops within blade reach.
+		var approach_speed := minf(assist_remaining * 4.0, sqrt(assist_remaining * a_max))
+		var desired := flight_input.translation_local * approach_speed
+		var acceleration := ((desired - velocity_local) / state.step).limit_length(a_max)
+		applied_thrust_local = mass * acceleration
+		thrust_command = Vector3.ZERO
 	else:
 		var shaped := _shape_translation(flight_input.translation_local)
 		# Asymmetric spool: throttle rises quickly and bleeds off slowly.

@@ -14,7 +14,12 @@ extends Resource
 @export_range(1.0, 4.0, 0.1) var turn_exponent: float = 2.0
 
 
+var window_half := Vector2.ZERO
+
+
 func deadzone_half() -> Vector2:
+	if window_half.x > 0.0 and window_half.y > 0.0:
+		return window_half
 	return Vector2(maxf(hud_half_fov.x, 0.001), maxf(hud_half_fov.y, 0.001)) * clampf(deadzone_scale, 0.01, 1.0) * Vector2(maxf(deadzone_axis_scale.x, 0.001), maxf(deadzone_axis_scale.y, 0.001))
 
 

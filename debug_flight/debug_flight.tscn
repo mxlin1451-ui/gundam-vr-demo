@@ -19,8 +19,10 @@
 [ext_resource type="Shader" uid="uid://chscm3h82y0ng" path="res://debug_flight/comfort_vignette.gdshader" id="21_comfort"]
 
 [ext_resource type="Script" path="res://cockpit/target_tracker.gd" id="tracker"]
+[ext_resource type="Script" path="res://debug_flight/shield.gd" id="guard"]
 [ext_resource type="Script" path="res://cockpit/enemy_unit.gd" id="enemy"]
 [ext_resource type="Script" path="res://cockpit/heat_source.gd" id="heat"]
+[ext_resource type="PackedScene" path="res://cockpit/enemy_ms.tscn" id="dom"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -67,6 +69,9 @@ albedo_color = Color(1, 0.48, 0.12, 1)
 [sub_resource type="BoxMesh" id="Mesh_beacon"]
 material = SubResource("Material_orange")
 size = Vector3(3, 5, 3)
+
+[sub_resource type="BoxShape3D" id="Shape_guard"]
+size = Vector3(4, 2.4, 0.2)
 
 [sub_resource type="BoxShape3D" id="Shape_body"]
 size = Vector3(2, 2, 2.0273438)
@@ -153,6 +158,16 @@ script = ExtResource("1_body")
 flight_input = NodePath("FlightControlSystem")
 energy_limit_enabled = false
 
+[node name="ShieldCollider" type="Area3D" parent="MechaPlayer"]
+position = Vector3(0, -0.45, -2.4)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+script = ExtResource("guard")
+
+[node name="Shape" type="CollisionShape3D" parent="MechaPlayer/ShieldCollider"]
+shape = SubResource("Shape_guard")
+
 [node name="MechaCollisionShape" type="CollisionShape3D" parent="MechaPlayer" unique_id=214103044]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.9863281)
 shape = SubResource("Shape_body")
@@ -224,9 +239,11 @@ light_specular = 0.35
 omni_range = 9.336736
 omni_attenuation = 0.65
 
-[node name="BeamRifle" type="Node3D" parent="MechaPlayer" unique_id=1927778369 node_paths=PackedStringArray("flight_input", "own_body", "arm_controller")]
+[node name="BeamRifle" type="Node3D" parent="MechaPlayer" unique_id=1927778369 node_paths=PackedStringArray("flight_input", "sight", "own_body", "arm_controller")]
 script = ExtResource("11_rifle")
+pool_size = 7
 flight_input = NodePath("../FlightControlSystem")
+sight = NodePath("../CockpitInterior/HUD_Sphere")
 own_body = NodePath("..")
 arm_controller = NodePath("../CockpitInterior/SeatEyeRef/ArmRig")
 
@@ -277,6 +294,10 @@ camera = NodePath("../XROrigin3D/XRCamera3D")
 cockpit_art = NodePath("../CockpitInterior/HUD_Sphere")
 dust = NodePath("../CockpitInterior/SpaceDust")
 vignette = NodePath("../XROrigin3D/XRCamera3D/ComfortVignette")
+
+[node name="EnemyMS" parent="." node_paths=PackedStringArray("target") instance=ExtResource("dom")]
+position = Vector3(0, 0, -150)
+target = NodePath("../MechaPlayer")
 
 [node name="HudTestTargets" type="Node3D" parent="." unique_id=645017195]
 visible = false

@@ -55,7 +55,21 @@ var _anim_frame := PackedInt32Array()
 
 
 func _ready() -> void:
-	_resolve_aim_settings()
+	var settings := _resolve_aim_settings()
+	var half := Vector2.ZERO
+	for path in ["SmSideWindowLDots", "SmSideWindowRDots"]:
+		var dots := get_node_or_null(path) as MeshInstance3D
+		if dots == null or dots.mesh == null:
+			continue
+		for vertex in dots.mesh.get_faces():
+			var point := dots.transform * vertex
+			if point.z < -0.001:
+				half = half.max(screen_of(point).abs())
+	if settings != null and half.x > 0.0 and half.y > 0.0:
+		aim_settings = settings.duplicate()
+		aim_settings.window_half = half
+		if flight_input != null:
+			flight_input.aim_settings = aim_settings
 	var assets := GameAssets.default_assets()
 	if assets != null and tracker != null:
 		if reticle_texture == null:
@@ -125,6 +139,9 @@ func _update_animations(delta: float) -> void:
 			anim.material.albedo_texture = anim.frames[frame]
 
 
+const Combat = preload("res://weapons/combat.gd")
+
+
 func _setup_targets() -> void:
 	for i in Tracker.MAX_TARGETS:
 		var marker := TargetMarker.new()
@@ -133,10 +150,12 @@ func _setup_targets() -> void:
 		_markers.append(marker)
 	_primary = LockTransition.instantiate()
 	add_child(_primary)
+	for sprite in [_primary.melee, _primary.subject_mark, _primary.transition]:
+		sprite.modulate = Combat.GreenPath
 	_primary.melee.external_clock = true
 	_primary.subject_mark.texture = tracking_texture
 	_primary.hide()
-	_double_v = _quad(lock_size * (0.48 * 512.0 / 146.0), &"tracking", Color.WHITE)
+	_double_v = _quad(lock_size * (0.48 * 512.0 / 146.0), &"tracking", Combat.GreenPath)
 	_double_v.sorting_offset = 0.002
 	add_child(_double_v)
 	_double_v.hide()

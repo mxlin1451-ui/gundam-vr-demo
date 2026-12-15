@@ -11,8 +11,9 @@ static var _default_shader: Shader
 @export var length: float = 16.0
 @export var lifetime: float = 0.48
 @export var width: float = 1.0
-@export var tint: Color = Color(0.8, 0.035, 1.0, 1.0)
-
+const Combat = preload("res://weapons/combat.gd")
+@export var tint: Color = Combat.PLAYER_FX
+var hostile := false
 var active: bool = false
 var _origin := Vector3.ZERO
 var _dir := Vector3.FORWARD
@@ -21,6 +22,7 @@ var _head: float = 0.0
 var _tail: float = 0.0
 var _age: float = 0.0
 var _stopped: bool = false
+var _flash: GPUParticles3D
 
 
 static func _default_bolt_shader() -> Shader:
@@ -43,6 +45,8 @@ func _ready() -> void:
 	gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	set_instance_shader_parameter("tint", tint)
+	_flash = Combat.weapon_burst(tint)
+	add_child(_flash)
 	_deactivate()
 
 
@@ -54,6 +58,8 @@ func fire(origin: Vector3, direction: Vector3, exclude: Array[RID]) -> void:
 	_tail = 0.0
 	_age = 0.0
 	_stopped = false
+	_flash.global_position = origin
+	_flash.restart()
 	active = true
 	set_physics_process(true)
 	reset_physics_interpolation()
@@ -71,8 +77,12 @@ func _physics_process(delta: float) -> void:
 		var next_head := _head + step
 		var query := PhysicsRayQueryParameters3D.create(_origin + _dir * _head, _origin + _dir * next_head)
 		query.exclude = _exclude
+		query.collide_with_areas = true
+		query.collision_mask = 1 | (Combat.SHIELD_LAYER if hostile else Combat.ENEMY_LAYER)
 		var hit := get_world_3d().direct_space_state.intersect_ray(query)
 		if not hit.is_empty():
+			if hit.collider.has_method("receive_hit"):
+				hit.collider.receive_hit(Combat.DAMAGE[Combat.Mode.RIFLE])
 			next_head = (hit.position - _origin).dot(_dir)
 			_stopped = true
 		_head = next_head

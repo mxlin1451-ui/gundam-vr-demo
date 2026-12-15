@@ -27,6 +27,8 @@ func _ready() -> void:
 		_exclude.append(own_body.get_rid())
 	for i in pool_size:
 		var bolt := BeamBolt.new()
+		if sight != null and sight.tracker != null:
+			bolt.lifetime = sight.tracker.ranged_range / bolt.speed + 1.0 / Engine.physics_ticks_per_second
 		add_child(bolt)
 		_bolts.append(bolt)
 
@@ -40,6 +42,7 @@ func _physics_process(delta: float) -> void:
 ## 可供武器开火事件直接调用。弹道两点为枪口与准星射线上的瞄准点；后座在此转到 ArmRig 局部。
 func try_fire() -> bool:
 	if arm_controller == null or sight == null or _cooldown > 0.0: return false
+	if own_body != null and "hp" in own_body and own_body.hp <= 0: return false
 	if arm_controller.is_weapon_switching(): return false
 	if flight_input != null and not flight_input.controls_enabled: return false
 	var bolt := _free_bolt()

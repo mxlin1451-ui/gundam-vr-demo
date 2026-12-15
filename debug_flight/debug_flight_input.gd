@@ -7,7 +7,7 @@ var _injected_actions: Dictionary = {}
 func inject_actions(values: Dictionary) -> void:
 	synthetic_enabled = true
 	_injected_actions.clear()
-	for action in [&"move_horizontal", &"pitch_yaw", &"heave", &"thruster_boost", &"dodge_click", &"dodge_tap", &"sas_toggle", &"shield"]:
+	for action in [&"move_horizontal", &"pitch_yaw", &"heave", &"thruster_boost", &"dodge_click", &"dodge_tap", &"sas_toggle", &"shield", &"fire_primary", &"saber_stance"]:
 		if values.has(action):
 			_injected_actions[action] = values[action]
 
@@ -38,14 +38,12 @@ var _dash_previous := {}
 func _sample_desktop(_delta: float) -> void:
 	if synthetic_enabled:
 		actions.merge(_injected_actions, true)
+		_sample_weapon(actions.get(&"saber_stance", 0.0), actions.get(&"fire_primary", 0.0))
 		return
 	if not DisplayServer.window_is_focused():
 		_cancel_action_sequences()
 		return
-	fire_primary = Input.get_action_strength("fire_primary")
-	calibrate_confirm = fire_primary >= 0.5
-	saber_stance = Input.get_action_strength("saber_stance")
-	if saber_stance >= 0.5: fire_primary = 0.0
+	_sample_weapon(Input.get_action_strength("saber_stance"), Input.get_action_strength("fire_primary"))
 	actions[&"shield"] = Input.get_action_strength("debug_shield")
 	var move := Input.get_vector("move_left", "move_right", "move_backward", "move_forward", 0.0)
 	var pitch := Input.get_axis("pitch_down", "pitch_up")

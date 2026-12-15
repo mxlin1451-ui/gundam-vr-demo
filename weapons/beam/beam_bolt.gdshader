@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 
 uniform float intensity : hint_range(0.0, 8.0) = 1.0;
-instance uniform vec4 tint : source_color = vec4(0.8, 0.035, 1.0, 1.0);
+instance uniform vec4 tint : source_color = vec4(0.09, 1.0, 0.23, 1.0);
 instance uniform vec3 dims = vec3(1.0, 1.0, 16.0);
 
 varying vec3 local_pos;

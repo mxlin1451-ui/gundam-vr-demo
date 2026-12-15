@@ -1,5 +1,6 @@
 extends Node
 ## Unified cockpit-local commands. Pose data is available only from tracked XR devices.
+const Combat = preload("res://weapons/combat.gd")
 const AimSettings = preload("res://cockpit/aim_settings.gd")
 @export var aim_settings: AimSettings
 
@@ -36,6 +37,7 @@ var fire_primary: float = 0.0
 # Calibration reads the raw trigger even while gameplay commands are suppressed.
 var calibrate_confirm: bool = false
 var controls_enabled: bool = true
+var melee_assist := false
 var saber_stance: float = 0.0
 var target_switch := Vector2.ZERO
 var recenter_requested: bool = false
@@ -108,10 +110,8 @@ func sample_input(delta: float) -> void:
 		if _previous_right_valid and delta > 0.0:
 			right_hand_local_velocity = (right_hand_pose.origin - _previous_right_position) / delta
 		_previous_right_position = right_hand_pose.origin
-		saber_stance = clampf(right_controller.get_float("saber_stance"), 0.0, 1.0)
-		var trigger := clampf(right_controller.get_float("fire_primary"), 0.0, 1.0)
-		calibrate_confirm = trigger >= 0.5
-		fire_primary = trigger if saber_stance < 0.5 else 0.0
+		actions[&"heave"] = float(right_controller.is_button_pressed("heave"))
+		_sample_weapon(right_controller.get_float("saber_stance"), right_controller.get_float("fire_primary"))
 		recenter_requested = right_controller.is_button_pressed("recenter")
 	_previous_right_valid = right_hand_pose_valid
 	_resolve_actions(delta)
@@ -125,6 +125,14 @@ func reset_tracking() -> void:
 	_update_clutch(false, false, Basis.IDENTITY)
 	_previous_right_valid = false
 	_cancel_action_sequences()
+
+
+func _sample_weapon(grip: float, trigger: float) -> void:
+	saber_stance = clampf(grip, 0.0, 1.0)
+	calibrate_confirm = trigger >= 0.5
+	var mode := Combat.mode(saber_stance >= 0.5)
+	melee_assist = mode == Combat.Mode.SABER and trigger >= 0.5
+	fire_primary = clampf(trigger, 0.0, 1.0) if mode == Combat.Mode.RIFLE else 0.0
 
 
 func _sample_desktop(_delta: float) -> void:
@@ -148,6 +156,7 @@ func _reset_commands() -> void:
 	fire_primary = 0.0
 	calibrate_confirm = false
 	saber_stance = 0.0
+	melee_assist = false
 	shield = 0.0
 	target_switch = Vector2.ZERO
 	recenter_requested = false
@@ -168,6 +177,7 @@ func _gate_controls() -> void:
 	target_angular_velocity = Vector3.ZERO
 	fire_primary = 0.0
 	saber_stance = 0.0
+	melee_assist = false
 	shield = 0.0
 	target_switch = Vector2.ZERO
 	sas_toggle_requested = false
