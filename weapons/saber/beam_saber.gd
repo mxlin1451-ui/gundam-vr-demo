@@ -2,6 +2,9 @@ extends Node3D
 
 const MotionStates = preload("res://debug_flight/motion_states.gd")
 const Combat = preload("res://weapons/combat.gd")
+const Part = preload("res://cockpit/enemy_part.gd")
+const SPARK_INTERVAL := 0.03
+const PULSE_INTERVAL := 0.1
 const MIN_SWING_SPEED := 2.0
 const MIN_SWING_ARC := 0.3
 
@@ -34,11 +37,17 @@ var _active := false
 var _holstered_rifle: MeshInstance3D
 var _hand_offset := Transform3D.IDENTITY
 var _swing_arc := 0.0
-var _hit_this_motion := false
+var _hits := {}
+var _cut_torso := false
+var _pulse_left := 0.0
+var _spark_left := 0.0
+var _has_previous := false
+var _last_root := Vector3.ZERO
 var _last_tip := Vector3.ZERO
 
 
 func _ready() -> void:
+	process_priority = 110
 	_blade_pivot.get_node("Blade").set_instance_shader_parameter("tint", Combat.PLAYER_FX)
 	_hitbox.collision_mask = Combat.ENEMY_LAYER
 	# The saved sword placement is authored against the rig's initial hand pose.
@@ -74,6 +83,14 @@ func _process(delta: float) -> void:
 			rifle.hide()
 			_holstered_rifle = rifle
 		global_transform = arm_controller.global_transform * arm_controller.get_hand_pose(false) * _hand_offset
+		# 桌面辅助也必须让可见剑尖实际扫到目标，不能从机体补发射线。
+		if motion_states != null and motion_states.flight_input.melee_assist:
+			var body = get_parent()
+			if body.tracker != null and body.tracker.in_melee and is_instance_valid(body.tracker.subject):
+				var from := _model.to_global(EMITTER)
+				var blade := from.direction_to(_model.to_global(TIP))
+				var target: Vector3 = body.tracker.subject.global_position + body.global_basis.y * 1.5
+				global_basis = Basis(Quaternion(blade, from.direction_to(target))) * global_basis
 	_ignition = move_toward(_ignition, 1.0, delta / ArmController.WEAPON_SWITCH_SECONDS)
 	_ignite_stream.emitting = _ignition < 1.0
 	_blade_pivot.scale.y = maxf(0.001, ease(_ignition, 0.5))
@@ -86,54 +103,81 @@ func _physics_process(delta: float) -> void:
 		return
 	var input := motion_states.flight_input
 	var body := get_parent() as Node3D
+	_pulse_left = maxf(0.0, _pulse_left - delta)
+	_spark_left -= delta
 	if not _active or _ignition < 1.0 or not input.controls_enabled or body.hp <= 0:
 		_reset_motion()
+		_has_previous = false
 		return
+	var emitter := _model.to_global(EMITTER)
+	var tip := _model.to_global(TIP)
+	var start_root := _last_root if _has_previous else emitter
+	var start_tip := _last_tip if _has_previous else tip
+	_last_root = emitter
+	_last_tip = tip
+	_has_previous = true
+	var root_hit := _contact(start_root, emitter)
+	var tip_hit := _contact(start_tip, tip)
 	var speed := input.right_hand_local_velocity.length() if input.right_hand_pose_valid else 0.0
 	if not input.melee_assist and speed < MIN_SWING_SPEED:
 		_reset_motion()
 		return
-	if _hit_this_motion:
-		return
 	_swing_arc += speed * delta
-	var tip := _model.to_global(TIP)
-	var last := _last_tip
-	_last_tip = tip
 	if not input.melee_assist and _swing_arc < MIN_SWING_ARC:
 		return
-	# Test the blade and its previous tip path. A held input only scores once.
-	var enemy := _contact(_model.to_global(EMITTER), tip)
-	if enemy == null and not last.is_zero_approx():
-		enemy = _contact(last, tip)
-	if enemy == null and input.melee_assist and body.tracker != null:
-		# The assist closes to contact distance. The 30 m approach alone deals no damage.
-		var subject = body.tracker.subject
-		if is_instance_valid(subject) and body.tracker.in_melee:
-			var forward := -body.global_basis.z
-			var reach := _model.to_global(EMITTER).distance_to(tip) + 1.0
-			var front := _contact(body.global_position, body.global_position + forward * reach)
-			if front == subject:
-				enemy = front
-	if enemy != null:
-		_hit_this_motion = true
-		enemy.receive_hit(Combat.DAMAGE[Combat.Mode.SABER])
+	var hit := root_hit
+	var motion := emitter - start_root
+	if not tip_hit.is_empty() and (hit.is_empty() or start_tip.distance_to(tip_hit.position) < start_root.distance_to(hit.position)):
+		hit = tip_hit
+		motion = tip - start_tip
+	if hit.is_empty():
+		_spark_left = 0.0
+		return
+	_resolve_hit(hit.collider, hit.position, tip - emitter, motion)
+
+
+func _resolve_hit(part: Part, point: Vector3, blade: Vector3, motion: Vector3) -> void:
+	if _spark_left <= 0.0:
+		_spark_left = SPARK_INTERVAL + fmod(_spark_left, SPARK_INTERVAL)
+		var sparks := Combat.weapon_burst(Combat.PLAYER_FX)
+		sparks.lifetime = 0.15
+		sparks.process_material.direction = motion.normalized()
+		sparks.process_material.spread = 32.0
+		get_parent().add_child(sparks)
+		sparks.global_position = point
+		sparks.finished.connect(sparks.queue_free)
+		sparks.restart()
+	var id := part.get_instance_id()
+	if _hits.has(id):
+		return
+	_hits[id] = true
+	var normal := blade.cross(motion).normalized()
+	if _cut_torso and part.weight == 1.0:
+		normal = Vector3.ZERO
+	var detached: bool = part.unit.receive_hit(Combat.DAMAGE[Combat.Mode.SABER], part, part.weight, point, normal)
+	if detached and part.weight == 1.0:
+		_cut_torso = true
+	if _pulse_left <= 0.0:
+		_pulse_left = PULSE_INTERVAL
+		var input := motion_states.flight_input
+		if input.xr_active and is_instance_valid(input.right_controller) and input.right_controller.get_is_active():
+			input.right_controller.trigger_haptic_pulse("haptic", 0.0, 0.6, 0.08, 0.0)
 
 
 func _reset_motion() -> void:
 	_swing_arc = 0.0
-	_hit_this_motion = false
-	_last_tip = Vector3.ZERO
+	_hits.clear()
+	_cut_torso = false
+	_spark_left = 0.0
 
 
-func _contact(start: Vector3, finish: Vector3) -> Area3D:
-	var query := PhysicsRayQueryParameters3D.create(start, finish, 1 | Combat.ENEMY_LAYER)
-	query.exclude = [get_parent().get_rid()]
+func _contact(start: Vector3, finish: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(start, finish, Combat.ENEMY_LAYER)
 	query.collide_with_areas = true
+	query.collide_with_bodies = false
 	query.hit_from_inside = true
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if not hit.is_empty() and hit.collider is Area3D and hit.collider.has_method("receive_hit"):
-		return hit.collider
-	return null
+	return hit if hit.get("collider") is Part else {}
 
 
 func _set_active(enabled: bool) -> void:

@@ -3,6 +3,7 @@ render_mode disable_force, disable_velocity;
 
 uniform vec3 offset_m;
 uniform vec3 streak;
+uniform float streak_scale = 1.0;
 uniform float brightness;
 
 void start() {
@@ -20,5 +21,5 @@ void process() {
 	float d = length(p);
 	float fade = smoothstep(6.0, 11.0, d) * (1.0 - smoothstep(26.0, 35.0, d));
 	COLOR = vec4(0.64, 0.79, 1.0, brightness * fade * 0.55);
-	CUSTOM.xyz = streak;
+	CUSTOM = vec4(streak, streak_scale);
 }

@@ -33,12 +33,18 @@ func _run() -> void:
 	check(fx.dust.visible and fx.dust.emitting and fx.dust.local_coords, "local dust enabled")
 	var streak: Vector3 = fx.dust.process_material.get_shader_parameter("streak")
 	check(streak.z > 0.0 and not fx.vignette.visible, "dust flows backward without turn mask")
-	fx.body.flight_input.inject_actions({&"move_horizontal": Vector2.RIGHT, &"dodge_click": true})
+	fx.body.flight_input.inject_actions({&"move_horizontal": Vector2.RIGHT})
+	await physics_frame
+	await physics_frame
+	fx.body.flight_input.inject_actions({})
+	await physics_frame
+	await physics_frame
+	fx.body.flight_input.inject_actions({&"move_horizontal": Vector2.RIGHT})
 	for i in 8:
 		await physics_frame
 		await process_frame
 	check(fx.body.dodge_remaining > 0.0 and fx.camera.position.x < home.x, "real right dodge kicks left")
-	check(fx.camera.fov > fov and fx.camera.fov <= fov + fx.fov_gain_deg, "dodge zoom bounded")
+	check(fx.camera.fov > fov and fx.camera.fov <= fov + fx.fov_limit_deg, "dodge zoom bounded")
 	var art_home := fx.cockpit_art.position
 	fx.camera.position = home
 	fx.camera.fov = fov
@@ -53,7 +59,8 @@ func _run() -> void:
 	fx.body.applied_thrust_local = Vector3.ZERO
 	fx.body.linear_velocity = Vector3.ZERO
 	fx.body.angular_velocity = Vector3.ZERO
-	for i in 180:
+	fx.body.dodge_remaining = 0.0
+	for i in 540:
 		fx._process(1.0 / 90.0)
 	check(fx.camera.position.is_equal_approx(home) and absf(fx.camera.fov - fov) < 0.001, "returns to authored eye and FOV")
 	check(not fx.dust.visible and not fx.dust.emitting, "dust stops")
@@ -65,6 +72,33 @@ func _run() -> void:
 	check(fx.vignette.visible and fx._shade > 0.99, "rapid roll closes mask")
 	fx._update_vignette(0.0, 2.0)
 	check(not fx.vignette.visible, "mask fades out")
+	var at_tau := 1.0 - 2.0 / exp(1.0)
+	fx._update_curves(1.0, false, 0.0, 0.1)
+	check(absf(fx._move_fov.y - 3.6 * at_tau) < 0.0001, "movement two-stage rise")
+	fx._update_curves(0.0, true, 0.0, 0.35)
+	check(absf(fx._cruise_fov.y - 6.0 * at_tau) < 0.0001, "cruise independent rise")
+	fx._update_curves(0.0, true, 0.0, 8.0)
+	check(absf(fx._cruise_fov.y - 6.0) < 0.0001, "cruise steady without thrust")
+	fx._update_curves(0.0, true, 0.2, 0.03)
+	check(absf(fx._dodge_fov.y - 8.0 * at_tau) < 0.0001 and is_equal_approx(fx._dust_burst, 0.2), "burst rise independent of dust strength")
+	fx._update_curves(0.0, true, 1.0, 1.0)
+	fx._apply_view(false)
+	check(is_equal_approx(fx.camera.fov, fov + 12.0), "combined limit")
+	fx._dust_offset = Vector3.ZERO
+	fx._drive = 0.0
+	fx._update_dust(Vector3.LEFT * 20.0, 0.1)
+	check(absf(fx._dust_offset.x - 3.6) < 0.0001, "dust speed x1.8")
+	check(absf(fx._dust_material.get_shader_parameter("streak").x - 0.06) < 0.0001, "dust length x2")
+	check(is_equal_approx(fx._dust_material.get_shader_parameter("brightness"), 1.3), "dust brightness +0.3")
+	fx._update_curves(0.0, false, 0.0, 0.15)
+	check(is_equal_approx(fx._dust_burst, 0.5), "dust halfway back")
+	fx._update_curves(0.0, false, 0.0, 0.15)
+	check(is_zero_approx(fx._dust_burst), "dust returns after 0.3 s")
+	fx._update_curves(0.0, false, 0.0, 0.30)
+	check(absf(fx._cruise_fov.y - 6.0 * (1.0 - at_tau)) < 0.0001, "cruise two-stage decay")
+	fx._update_curves(0.0, false, 0.0, 10.0)
+	fx._apply_view(false)
+	fx._update_dust(Vector3.ZERO, 0.01)
 	if DisplayServer.get_name() != "headless":
 		await _check_render(scene, fx)
 	print("FLIGHT_FEEDBACK failures=", failures)

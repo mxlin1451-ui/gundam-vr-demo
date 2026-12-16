@@ -4,6 +4,11 @@ const Difficulty = preload("res://config/enemy_difficulty.gd")
 const Combat = preload("res://weapons/combat.gd")
 const Bolt = preload("res://weapons/beam/beam_bolt.gd")
 const FlightBody = preload("res://debug_flight/flight_body.gd")
+const Part = preload("res://cockpit/enemy_part.gd")
+const TorsoCut = preload("res://weapons/saber/torso_cut.gd")
+const SeverFx = preload("res://weapons/saber/sever_fx.gd")
+const WEAPONS := [&"Rifle", &"Blade", &"SaberGrip"]
+var parts: Dictionary[StringName, Part] = {}
 enum State { IDLE, APPROACH, RIFLE, SABER, RECOVER }
 
 @export var target: Node3D
@@ -32,6 +37,10 @@ func _ready() -> void:
 	for part in skeleton.get_children():
 		if part is MeshInstance3D:
 			part.layers = 2
+			if part.name not in WEAPONS:
+				var hitbox := Part.new()
+				hitbox.bind(self, skeleton, part)
+				parts[part.name] = hitbox
 	_hand = skeleton.find_bone("Hand.R")
 	# Convert the imported mesh's rest-space end point to the animated hand frame.
 	var rifle := skeleton.get_node("Rifle") as MeshInstance3D
@@ -67,19 +76,108 @@ func _ready() -> void:
 
 
 func _sync_combat() -> void:
-	collision_layer = LAYER | Combat.ENEMY_LAYER if is_visible_in_tree() and hp > 0 else 0
+	collision_layer = LAYER if is_visible_in_tree() and hp > 0 else 0
+	for part in parts.values():
+		part.sync(collision_layer != 0)
 	if collision_layer == 0:
 		_bolt._deactivate()
 		_enter(State.IDLE)
 
 
-func receive_hit(damage: int) -> void:
+func receive_hit(damage: int, part: Part = null, weight := 1.0, point := Vector3.ZERO, normal := Vector3.ZERO) -> bool:
 	if model == null or hp <= 0 or not is_visible_in_tree() or damage <= 0:
-		return
-	hp = maxi(0, hp - damage)
+		return false
+	if part != null and (part.unit != self or part.detached):
+		return false
+	var separated := false
+	if part != null and part.weight > 0.2:
+		separated = _separate(part, point, normal)
+	hp = maxi(0, hp - roundi(damage * weight))
 	if hp == 0:
 		_respawn_left = Combat.RESPAWN_DELAY
 		hide()
+	return separated
+
+
+func _separate(part: Part, point: Vector3, normal: Vector3) -> bool:
+	var joint := part.attachment.global_position
+	if part.skin_mesh.name == &"Torso":
+		if normal.is_zero_approx():
+			return false
+		var plane := Plane(skeleton.global_basis.transposed() * normal.normalized(), skeleton.to_local(point))
+		var halves := TorsoCut.split(Part.bake(part.skin_mesh, skeleton), plane)
+		if halves.is_empty():
+			return false
+		for half in halves:
+			var debris := _fragment(point, part.velocity.slide(normal.normalized()))
+			_add_mesh(debris, half)
+			_add_shape(debris, half.create_convex_shape(true, true), skeleton.global_transform)
+		part.detached = true
+		part.sync(false)
+		joint = point
+	else:
+		var axis := part.shape.to_global(part.skin_mesh.get_aabb().get_center()) - joint
+		normal = axis.normalized() if not axis.is_zero_approx() else Vector3.UP
+		var debris := _fragment(joint, part.velocity.slide(normal))
+		for segment: Part in parts.values():
+			if segment.detached or not _in_branch(segment.attachment.bone_idx, part.attachment.bone_idx):
+				continue
+			_add_mesh(debris, Part.bake(segment.skin_mesh, skeleton))
+			_add_shape(debris, segment.shape.shape, segment.shape.global_transform)
+			segment.detached = true
+			segment.sync(false)
+			if segment.skin_mesh.name == &"Hand_R":
+				for weapon in WEAPONS:
+					var held := skeleton.get_node(NodePath(weapon)) as MeshInstance3D
+					if held.visible:
+						_add_mesh(debris, Part.bake(held, skeleton))
+						held.hide()
+	SeverFx.new().start(part.attachment, joint, normal)
+	return true
+
+
+func _in_branch(bone: int, ancestor: int) -> bool:
+	while bone >= 0:
+		if bone == ancestor:
+			return true
+		bone = skeleton.get_bone_parent(bone)
+	return false
+
+
+func _fragment(joint: Vector3, velocity: Vector3) -> RigidBody3D:
+	var debris := RigidBody3D.new()
+	debris.gravity_scale = 0.0
+	debris.collision_layer = 0
+	debris.collision_mask = 1
+	debris.linear_velocity = velocity
+	debris.angular_velocity = Vector3(randf_range(-0.7, 0.7), randf_range(-0.7, 0.7), randf_range(-0.7, 0.7))
+	get_parent().add_child(debris)
+	debris.global_position = joint
+	debris.reset_physics_interpolation()
+	var tween := debris.create_tween()
+	tween.tween_interval(4.0)
+	tween.tween_method(func(value: float):
+		for node in debris.get_children():
+			if node is MeshInstance3D:
+				node.transparency = value
+	, 0.0, 1.0, 0.5)
+	tween.tween_callback(debris.queue_free)
+	return debris
+
+
+func _add_mesh(debris: RigidBody3D, mesh: ArrayMesh) -> void:
+	var visual := MeshInstance3D.new()
+	visual.layers = 2
+	visual.mesh = mesh
+	debris.add_child(visual)
+	visual.global_transform = skeleton.global_transform
+
+
+func _add_shape(debris: RigidBody3D, shape: Shape3D, pose: Transform3D) -> void:
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	debris.add_child(collider)
+	collider.global_transform = pose
 
 
 func _valid_target() -> bool:
@@ -96,9 +194,14 @@ func _physics_process(delta: float) -> void:
 		if _respawn_left <= 0.0:
 			transform = _spawn
 			hp = Combat.MAX_HP
+			for part in parts.values():
+				part.detached = false
+			_enter(State.IDLE)
 			reset_physics_interpolation()
 			show()
 		return
+	for part in parts.values():
+		part.sample(delta)
 	if not _valid_target():
 		if state != State.IDLE:
 			_enter(State.IDLE)
@@ -128,9 +231,10 @@ func _physics_process(delta: float) -> void:
 func _enter(next: State) -> void:
 	var saber := next == State.SABER or (next == State.RECOVER and state == State.SABER)
 	state = next
-	skeleton.get_node("Rifle").visible = not saber
-	skeleton.get_node("Blade").visible = saber
-	skeleton.get_node("SaberGrip").visible = saber
+	var armed := not parts[&"Hand_R"].detached
+	skeleton.get_node("Rifle").visible = armed and not saber
+	skeleton.get_node("Blade").visible = armed and saber
+	skeleton.get_node("SaberGrip").visible = armed and saber
 	var clip: StringName
 	var duration := 0.0
 	match state:
@@ -151,7 +255,7 @@ func _enter(next: State) -> void:
 
 
 func _strike() -> void:
-	if not _valid_target():
+	if not _valid_target() or parts[&"Hand_R"].detached:
 		_enter(State.IDLE)
 		return
 	var offset := target.global_position - global_position

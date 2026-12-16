@@ -35,17 +35,11 @@ class NumericalInput:
 				actions[&"pitch_yaw"] = Vector2(-0.5, 0)
 		if scenario.begins_with("dodge"):
 			var tick := roundi(time / delta)
-			var pressed := tick == 0
+			var pressed := tick == (1 if scenario == "dodge_tap" else 0)
 			if scenario == "dodge_cooldown":
-				pressed = tick in [0, 12, 24, 60, 82] or tick >= 84
+				pressed = tick in [0, 10, 12, 22, 24, 58, 60, 82] or tick >= 84
 			if pressed:
 				actions[&"move_horizontal"] = Vector2.LEFT if scenario == "dodge_left" else (Vector2(0, -1) if scenario == "dodge_back" else Vector2.RIGHT)
-				actions[&"dodge_click"] = true
-			if scenario == "dodge_tap":
-				actions.clear()
-				if tick <= 1:
-					actions[&"move_horizontal"] = Vector2.RIGHT
-					actions[&"dodge_tap"] = tick == 0
 			if scenario == "dodge_direction" and tick > 0 and tick < 24:
 				actions[&"move_horizontal"] = Vector2.LEFT
 		_resolve_actions(delta)
@@ -136,8 +130,12 @@ func make_body(scenario: String) -> MeasuredBody:
 			body.energy_capacity = body.E_burst - 0.01
 		if scenario == "dodge_exact_energy":
 			body.energy_capacity = body.E_burst
-		if scenario == "dodge_tap":
-			commands.dodge_input_mode = commands.DodgeInputMode.TAP
+		# 采样从第二次按下开始，保留原来的爆冲时间基准。
+		var direction := Vector2.LEFT if scenario == "dodge_left" else (Vector2.UP if scenario == "dodge_back" else Vector2.RIGHT)
+		commands.actions = {&"move_horizontal": direction}
+		commands._resolve_actions(0.01)
+		commands.actions.clear()
+		commands._resolve_actions(0.01)
 	root.add_child(body)
 	return body
 
@@ -274,7 +272,7 @@ func _check_dodges(dodges: Dictionary) -> void:
 		check(at(measured, 0.2).dodge == 0.0 and at(measured, 0.2).force == 0.0, "burst ends without spool tail: " + scenario)
 	check(at(dodges.dodge_left, 0.2).velocity_local.is_equal_approx(Vector3(-delta_v, 0, 0)), "left burst direction")
 	check(at(dodges.dodge_back, 0.2).velocity_local.is_equal_approx(Vector3(0, 0, delta_v)), "backward burst direction")
-	check(at(dodges.dodge_tap, 0.0).dodge == 0.0 and dodges.dodge_tap.samples[1].dodge > 0.0 and at(dodges.dodge_tap, 0.3).energy == 80.0, "tap release triggers and pays for one burst")
+	check(at(dodges.dodge_tap, 0.0).dodge == 0.0 and dodges.dodge_tap.samples[1].dodge > 0.0 and at(dodges.dodge_tap, 0.3).energy == 80.0, "second tap triggers and pays for one burst")
 	for scenario in ["dodge_cap", "dodge_cap_sas", "dodge_at_cap", "dodge_above_cap", "dodge_scaled_cap"]:
 		var capped: MeasuredBody = dodges[scenario]
 		var expected_speed := maxf(capped.initial_velocity.x, capped.v_burst)
@@ -302,5 +300,5 @@ func _check_dodges(dodges: Dictionary) -> void:
 	check(at(cooldown, 0.2).dodge == 0.0 and is_equal_approx(at(cooldown, 0.2).cooldown, 0.5), "cooldown starts when burst ends")
 	check(at(cooldown, 0.5).dodge == 0.0 and cooldown.samples[82].dodge == 0.0 and cooldown.samples[83].energy == 80.0, "active and cooldown presses cannot restart or consume energy")
 	check(at(cooldown, 0.7).dodge > 0.0 and at(cooldown, 0.7).energy == 60.0, "new press succeeds exactly 0.5 seconds after burst ends")
-	check(at(cooldown, 2.0).dodge == 0.0 and at(cooldown, 2.0).energy == 60.0, "held click cannot repeat after another cooldown")
+	check(at(cooldown, 2.0).dodge == 0.0 and at(cooldown, 2.0).energy == 60.0, "held direction cannot repeat after another cooldown")
 	print("DODGE_ENERGY before=", body.energy_capacity, " after=", at(body, 0.0).energy, " exact_energy_after=", at(dodges.dodge_exact_energy, 0.0).energy, " cooldown_s=", at(cooldown, 0.2).cooldown, " second_trigger_t=0.7 energy=", at(cooldown, 0.7).energy)

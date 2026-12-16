@@ -33,7 +33,7 @@ cockpit/aim_settings.tres。HUD_Sphere 引用同一资源，修改后飞控判�
 
 - 在敌机的标记点下添加一个 Area3D，挂 `cockpit/enemy_unit.gd`。敌方导弹挂其父类 `cockpit/heat_source.gd`。脚本自动设置第 31 层、检测形状及 `hud_target` 分组。父节点隐藏时释放名额。
 - `MechaPlayer/TargetTracker` 每 0.5 s 扫描 1000 m 内热源，每帧更新距离和状态。共用 20 个名额，敌机在 800 m 内升级为远程框（最多 8 个），100 m 内优先切近战（最多 1 个）。导弹只有雷达图案，越过死区时隐藏。敌机越界有箭头，前方主体另保留图案。
-- 准星进入倒三角持续 1 s 完成远程锁定。双 V 跟随主体并在完成后保留。左右键切换远程主体，Shift + 方向键保留闪避。XR 读取左手 target_switch.x，实体绑定待补。
+- 准星进入倒三角持续 1 s 完成远程锁定。双 V 跟随主体并在完成后保留。左右方向键切换远程主体。双击 A、D、S 闪避，双击 W 进入巡航，松杆后任一方向越过 0.5 退出。Shift 独立加力。XR 读取左手 target_switch.x，实体绑定待补。
 - 同一主体完成后跨档直接继承。未完成进入近战，从追踪图案出现起重新计时 1 s。切换片段可中途反播。当前只改变 HUD 表现。
 - 在 `debug_flight/debug_flight.tscn` 打开默认隐藏的 `HudTestTargets` 可预览敌机和导弹。单独运行 `cockpit/lock_transition_preview.tscn` 可并排比较两种切换，空格重播。
 
@@ -72,13 +72,13 @@ HUD_Sphere 的 HUD Art 分组可覆盖默认纹理与尺寸。接有 TargetTrack
 
 使用 Godot_v4.7.2-stable_win64_console.exe，在项目目录运行：
 
-    --headless --xr-mode off --path . --fixed-fps 90 --script res://cockpit/tests/target_tracker_test.gd
-    --headless --xr-mode off --path . --script res://cockpit/tests/right_hand_aim_test.gd
-    --headless --xr-mode off --path . --script res://cockpit/tests/hud_sphere_test.gd
-    --headless --xr-mode off --path . --script res://cockpit/tests/hud_animation_test.gd
-    --headless --xr-mode off --path . --script res://cockpit/tests/hud_sphere_scene_test.gd
-    --headless --xr-mode off --path . --script res://debug_flight/tests/flight_input_test.gd
-    --headless --xr-mode off --path . --script res://arm_rig/tests/arm_control_flow_test.gd
+	--headless --xr-mode off --path . --fixed-fps 90 --script res://cockpit/tests/target_tracker_test.gd
+	--headless --xr-mode off --path . --script res://cockpit/tests/right_hand_aim_test.gd
+	--headless --xr-mode off --path . --script res://cockpit/tests/hud_sphere_test.gd
+	--headless --xr-mode off --path . --script res://cockpit/tests/hud_animation_test.gd
+	--headless --xr-mode off --path . --script res://cockpit/tests/hud_sphere_scene_test.gd
+	--headless --xr-mode off --path . --script res://debug_flight/tests/flight_input_test.gd
+	--headless --xr-mode off --path . --script res://arm_rig/tests/arm_control_flow_test.gd
 
 right_hand_aim_test 的数值 Pose 和内存纹理仅用于测试，不进入正式输入或保存为 UI 素材。
 覆盖矩形边界、调参同步、转向符号/限幅、校准与失追踪、纹理空槽、球面位置、射击方向，以及刚体实际转动和刹停。

@@ -23,6 +23,9 @@ var _cooldown: float = 0.0
 
 
 func _ready() -> void:
+	if arm_controller != null:
+		arm_controller.rifle_sight = sight
+		arm_controller.align_barrel()
 	if own_body != null:
 		_exclude.append(own_body.get_rid())
 	for i in pool_size:
@@ -47,7 +50,7 @@ func try_fire() -> bool:
 	if flight_input != null and not flight_input.controls_enabled: return false
 	var bolt := _free_bolt()
 	if bolt == null: return false
-	var origin := arm_controller.get_muzzle_position()
+	var origin := arm_controller.shot_origin()
 	var direction := (sight.get_aim_point(aim_distance) - origin).normalized()
 	bolt.fire(origin, direction, _exclude)
 	_cooldown = fire_interval

@@ -21,11 +21,9 @@ func resolve_aim_settings() -> AimSettings:
 @export var omega_max: float = 2.2
 @export_range(0.0, 1.0) var clutch_press_threshold: float = 0.6
 @export_range(0.0, 1.0) var clutch_release_threshold: float = 0.4
-## 前向双击的两次按下最长间隔（秒），用于进入/退出高速巡航。
+## 巡航与闪避共用两次按下的最长间隔（秒）。
 @export_range(0.1, 1.0) var cruise_double_tap_window: float = 0.35
-
-enum DodgeInputMode { CLICK, TAP }
-@export var dodge_input_mode: DodgeInputMode = DodgeInputMode.CLICK
+@export_range(0.0, 1.0) var cruise_exit_threshold := 0.5
 
 var actions: Dictionary = {}
 var dodge := Vector2.ZERO
@@ -61,14 +59,10 @@ var _previous_right_position := Vector3.ZERO
 var _previous_right_valid: bool = false
 var cruising: bool = false
 var shield: float = 0.0
-var _forward_latched: bool = false
-var _cruise_tap_pending: bool = false
-var _cruise_tap_clock: float = 0.0
-var _dodge_click_pressed: bool = false
-var _dodge_tap_pressed: bool = false
-var _tap_elapsed: float = 0.0
-var _tap_origin := Vector2.ZERO
-var _tap_displacement: float = 0.0
+var _latched_direction := Vector2.ZERO
+var _pending_direction := Vector2.ZERO
+var _tap_clock := 0.0
+var _previous_move := Vector2.ZERO
 var _sas_toggle_pressed: bool = false
 
 
@@ -92,13 +86,13 @@ func sample_input(delta: float) -> void:
 	left_hand_pose_valid = _pose_valid(left_controller)
 	right_hand_pose_valid = _pose_valid(right_controller)
 	if left_hand_pose_valid:
-		left_hand_pose = (left_controller.get_parent() as Node3D).transform * left_controller.transform
+		# 原始追踪空间不含眼位补偿，否则移动头部也会产生挥剑速度。
+		left_hand_pose = left_controller.transform
 		target_switch = left_controller.get_vector2("target_switch")
 		actions[&"move_horizontal"] = left_controller.get_vector2("move_horizontal")
 		actions[&"attitude_clutch"] = left_controller.get_float("attitude_clutch")
 		actions[&"shield"] = left_controller.get_float("shield")
-		for action in [&"dodge_click", &"dodge_tap", &"sas_toggle"]:
-			actions[action] = left_controller.is_button_pressed(action)
+		actions[&"sas_toggle"] = left_controller.is_button_pressed("sas_toggle")
 	else:
 		_cancel_action_sequences()
 	var grip: float = actions.get(&"attitude_clutch", 0.0)
@@ -106,7 +100,7 @@ func sample_input(delta: float) -> void:
 	_update_clutch(left_hand_pose_valid, grip >= threshold, left_hand_pose.basis)
 	if right_hand_pose_valid:
 		actions[&"pitch_yaw"] = right_controller.get_vector2("pitch_yaw")
-		right_hand_pose = (right_controller.get_parent() as Node3D).transform * right_controller.transform
+		right_hand_pose = right_controller.transform
 		if _previous_right_valid and delta > 0.0:
 			right_hand_local_velocity = (right_hand_pose.origin - _previous_right_position) / delta
 		_previous_right_position = right_hand_pose.origin
@@ -115,6 +109,9 @@ func sample_input(delta: float) -> void:
 		recenter_requested = right_controller.is_button_pressed("recenter")
 	_previous_right_valid = right_hand_pose_valid
 	_resolve_actions(delta)
+	if not right_hand_pose_valid:
+		_cancel_action_sequences()
+		dodge = Vector2.ZERO
 	_update_right_aim()
 	_gate_controls()
 
@@ -224,46 +221,39 @@ func _resolve_actions(delta: float) -> void:
 	target_angular_velocity.x = pitch_yaw.y * omega_max
 	target_angular_velocity.y = -pitch_yaw.x * omega_max
 	shield = clampf(actions.get(&"shield", 0.0), 0.0, 1.0)
-	# 前向双击切换巡航：按下阈值 0.95，松开滞回至 0.8；桌面 W 通过同一 move_horizontal 前向输入判定。
-	var forward := move.y >= 0.95 - 0.000001 or (_forward_latched and move.y >= 0.8 - 0.000001)
-	var forward_press := forward and not _forward_latched
-	_forward_latched = forward
-	_cruise_tap_clock += delta
-	if _cruise_tap_pending and _cruise_tap_clock > cruise_double_tap_window:
-		_cruise_tap_pending = false
-	if forward_press:
-		if _cruise_tap_pending:
-			_cruise_tap_pending = false
-			cruising = not cruising
-		else:
-			_cruise_tap_pending = true
-			_cruise_tap_clock = 0.0
-	boost = maxf(1.0 if cruising else 0.0, clampf(actions.get(&"thruster_boost", 0.0), 0.0, 1.0))
-
-	var click: bool = actions.get(&"dodge_click", false)
-	var touch: bool = actions.get(&"dodge_tap", false)
-	var triggered := click and not _dodge_click_pressed and dodge_input_mode == DodgeInputMode.CLICK
-	if touch and not _dodge_tap_pressed:
-		_tap_elapsed = 0.0
-		_tap_origin = move
-		_tap_displacement = 0.0
-	elif _dodge_tap_pressed:
-		_tap_elapsed += delta
-		_tap_displacement = maxf(_tap_displacement, move.distance_to(_tap_origin))
-		if not touch and dodge_input_mode == DodgeInputMode.TAP:
-			triggered = _tap_elapsed <= 0.25 + 0.000001 and _tap_displacement <= 0.1 + 0.000001
-	_dodge_click_pressed = click
-	_dodge_tap_pressed = touch
-	dodge = Vector2.ZERO
-	if triggered:
-		# Quantize the current stick direction; the forward sector cannot dodge.
-		if absf(move.x) > absf(move.y):
-			dodge = Vector2(signf(move.x), 0.0)
-		elif move.y < 0.0:
-			dodge = Vector2(0.0, -1.0)
+	_resolve_move_gesture(move, delta)
+	boost = maxf(float(cruising), clampf(actions.get(&"thruster_boost", 0.0), 0.0, 1.0))
 	var toggle: bool = actions.get(&"sas_toggle", false)
 	sas_toggle_requested = toggle and not _sas_toggle_pressed
 	_sas_toggle_pressed = toggle
+
+
+func _resolve_move_gesture(move: Vector2, delta: float) -> void:
+	dodge = Vector2.ZERO
+	# 入巡航的第二次按下可保持，只有新的越界才退出。
+	if cruising:
+		var crossed := _previous_move.length() <= cruise_exit_threshold and move.length() > cruise_exit_threshold
+		if crossed or absf(move.x) > cruise_exit_threshold or move.y < -cruise_exit_threshold:
+			cancel_cruise()
+	_previous_move = move
+	_tap_clock += delta
+	if _tap_clock > cruise_double_tap_window + 0.000001:
+		_pending_direction = Vector2.ZERO
+	if move.dot(_latched_direction) < 0.8:
+		_latched_direction = Vector2.ZERO
+	if _latched_direction != Vector2.ZERO or maxf(absf(move.x), absf(move.y)) < 0.95 - 0.000001:
+		return
+	var direction := Vector2(signf(move.x), 0.0) if absf(move.x) > absf(move.y) else Vector2(0.0, signf(move.y))
+	_latched_direction = direction
+	if direction != _pending_direction:
+		_pending_direction = direction
+		_tap_clock = 0.0
+		return
+	_pending_direction = Vector2.ZERO
+	if direction.y > 0.0:
+		cruising = true
+	else:
+		dodge = direction
 
 
 func cancel_cruise() -> void:
@@ -273,12 +263,10 @@ func cancel_cruise() -> void:
 
 func _cancel_action_sequences() -> void:
 	cancel_cruise()
-	_forward_latched = false
-	_cruise_tap_pending = false
-	_dodge_click_pressed = false
-	_dodge_tap_pressed = false
-	_tap_elapsed = 0.0
-	_tap_displacement = 0.0
+	_previous_move = Vector2.ZERO
+	_latched_direction = Vector2.ZERO
+	_pending_direction = Vector2.ZERO
+	_tap_clock = 0.0
 	_sas_toggle_pressed = false
 
 

@@ -9,12 +9,25 @@ const FlightBody = preload("res://debug_flight/flight_body.gd")
 @export var vignette: MeshInstance3D
 
 @export_group("Acceleration")
-@export_range(0.0, 20.0, 0.5) var fov_gain_deg := 6.0
+@export_range(0.0, 30.0, 0.1) var fov_limit_deg := 12.0
+@export_range(0.0, 20.0, 0.1) var move_gain_deg := 3.6
+@export_range(0.001, 2.0, 0.001) var move_rise := 0.10
+@export_range(0.001, 2.0, 0.001) var move_fall := 0.35
+@export_range(0.0, 20.0, 0.1) var cruise_gain_deg := 6.0
+@export_range(0.001, 2.0, 0.001) var cruise_rise := 0.35
+@export_range(0.001, 2.0, 0.001) var cruise_fall := 0.6
+@export_range(0.0, 20.0, 0.1) var dodge_gain_deg := 8.0
+@export_range(0.001, 2.0, 0.001) var dodge_rise := 0.03
+@export_range(0.001, 2.0, 0.001) var dodge_fall := 0.25
 @export_range(0.0, 0.08, 0.001) var kick_m := 0.028
 ## XR 保留头部追踪，通过座舱美术层的小幅反向视差模拟惯性。设为 0 可关闭。
 @export_range(0.0, 0.01, 0.001) var xr_parallax_m := 0.004
 @export_group("Space Dust")
 @export var dust_enabled := true
+@export_range(1.0, 5.0, 0.01) var dodge_flow_scale := 1.8
+@export_range(1.0, 5.0, 0.01) var dodge_streak_scale := 2.0
+@export_range(0.0, 1.0, 0.01) var dodge_brightness := 0.3
+@export_range(0.001, 2.0, 0.001) var dust_release := 0.3
 @export_group("Comfort Vignette")
 @export var vignette_enabled := true
 @export_range(65.0, 75.0, 1.0) var clear_fov_deg := 70.0
@@ -27,6 +40,11 @@ var _art_home: Vector3
 var _kick := Vector3.ZERO
 var _kick_velocity := Vector3.ZERO
 var _drive := 0.0
+var _move_fov := Vector2.ZERO
+var _cruise_fov := Vector2.ZERO
+var _dodge_fov := Vector2.ZERO
+var _dust_burst := 0.0
+var _dust_peak := 0.0
 var _shade := 0.0
 var _dust_offset := Vector3.ZERO
 @onready var _dust_material := dust.process_material as ShaderMaterial
@@ -46,10 +64,32 @@ func _process(delta: float) -> void:
 	var ratio := thrust.length()
 	var intensity := minf(ratio, 1.0) * 0.6 + clampf((ratio - 1.0) / 3.0, 0.0, 1.0) * 0.4
 	_drive = lerpf(_drive, intensity, 1.0 - exp(-delta / (0.055 if intensity > _drive else 0.18)))
+	var cruising := body.flight_input.cruising
+	var dodging := body.dodge_remaining > 0.0
+	var burst := clampf(ratio / maxf(body.k_burst, 0.001), 0.0, 1.0) if dodging else 0.0
+	_update_curves(minf(ratio, 1.0) if not cruising and not dodging else 0.0, cruising, burst, delta)
 	_update_kick(-thrust.normalized() * intensity, delta)
 	_apply_view(get_viewport().use_xr)
 	_update_dust(local_velocity, delta)
 	_update_vignette(body.angular_velocity.length(), delta)
+
+
+## 两级同时间常数的一阶滞后，按常值输入精确积分，避免帧率改变拖尾。
+static func _lag(state: Vector2, target: float, rise: float, fall: float, delta: float) -> Vector2:
+	var t := delta / maxf(0.001, rise if target >= state.x else fall)
+	var first := state.x - target
+	return Vector2.ONE * target + Vector2(first, state.y - target + first * t) * exp(-t)
+
+
+func _update_curves(move: float, cruising: bool, burst: float, delta: float) -> void:
+	_move_fov = _lag(_move_fov, move * move_gain_deg, move_rise, move_fall, delta)
+	_cruise_fov = _lag(_cruise_fov, float(cruising) * cruise_gain_deg, cruise_rise, cruise_fall, delta)
+	_dodge_fov = _lag(_dodge_fov, dodge_gain_deg if burst > 0.0 else 0.0, dodge_rise, dodge_fall, delta)
+	if burst > 0.0:
+		_dust_peak = burst
+		_dust_burst = burst
+	else:
+		_dust_burst = move_toward(_dust_burst, 0.0, _dust_peak * delta / maxf(dust_release, 0.001))
 
 
 func _apply_view(xr: bool) -> void:
@@ -57,7 +97,8 @@ func _apply_view(xr: bool) -> void:
 		cockpit_art.position = _art_home - _kick * xr_parallax_m
 	else:
 		cockpit_art.position = _art_home
-		camera.fov = minf(179.0, _base_fov + fov_gain_deg * _drive)
+		var gain := _move_fov.y + _cruise_fov.y + _dodge_fov.y
+		camera.fov = minf(179.0, _base_fov + clampf(gain, 0.0, fov_limit_deg))
 		camera.position = _eye + _kick * kick_m
 
 
@@ -86,10 +127,13 @@ func _update_dust(velocity: Vector3, delta: float) -> void:
 	if not active:
 		return
 	# 周期与粒子盒子边长一致，长距离飞行时保持浮点精度。
-	_dust_offset = (_dust_offset - velocity * delta).posmod(72.0)
+	var flow := lerpf(1.0, dodge_flow_scale, _dust_burst)
+	var stretch := lerpf(1.0, dodge_streak_scale, _dust_burst)
+	_dust_offset = (_dust_offset - velocity * delta * flow).posmod(72.0)
 	_dust_material.set_shader_parameter("offset_m", _dust_offset)
-	_dust_material.set_shader_parameter("streak", -velocity * (0.0015 + 0.002 * _drive))
-	_dust_material.set_shader_parameter("brightness", smoothstep(0.5, 12.0, speed))
+	_dust_material.set_shader_parameter("streak", -velocity * (0.0015 + 0.002 * _drive) * stretch)
+	_dust_material.set_shader_parameter("streak_scale", stretch)
+	_dust_material.set_shader_parameter("brightness", smoothstep(0.5, 12.0, speed) + dodge_brightness * _dust_burst)
 
 
 func _update_vignette(rate: float, delta: float) -> void:

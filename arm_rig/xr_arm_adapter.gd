@@ -124,7 +124,7 @@ func sample_calibration(left: Transform3D, right: Transform3D, valid: bool, conf
 	if flight_input != null:
 		flight_input.controls_enabled = calibration_state == CalibrationState.FOLLOW
 	if calibration_state == CalibrationState.FOLLOW:
-		arm_controller.set_targets(map_calibrated_hand(left, true, rig_from_cockpit), map_calibrated_hand(right, false, rig_from_cockpit))
+		arm_controller.track_targets(map_calibrated_hand(left, true, rig_from_cockpit), map_calibrated_hand(right, false, rig_from_cockpit))
 
 
 ## 相对已确认姿态匹配位置和朝向；位移用米制臂长比，不积分，不改 raw 飞控姿态。

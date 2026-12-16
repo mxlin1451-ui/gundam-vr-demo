@@ -7,7 +7,7 @@ func _run() -> void:
 	var scene = load("res://debug_flight/debug_flight.tscn").instantiate()
 	scene.get_node("MechaPlayer").flight_input.inject_actions({})
 	root.add_child(scene)
-	var rig = scene.get_node("MechaPlayer/CockpitInterior/SeatEyeRef/HUD_Sphere/ArmRig")
+	var rig = scene.get_node("MechaPlayer/CockpitInterior/SeatEyeRef/ArmRig")
 	var rest_ok := true
 	for arm in rig.arms:
 		var rest_offset: Vector3 = arm.wrist_position - arm.shoulder

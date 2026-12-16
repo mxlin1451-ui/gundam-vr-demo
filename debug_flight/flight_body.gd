@@ -15,10 +15,10 @@ const ASSIST_STOP_DISTANCE := 7.5
 @export var tau_spool: float = 0.04
 ## 推力指令衰减时间常数（秒）：松油后推力慢慢收回，形成拖尾。
 @export var tau_spool_release: float = 0.5
-@export var k_burst: float = 12 ## 爆发推力系数
+@export var k_burst: float = 3.0 ## 爆发推力系数
 @export var tau_burst: float = 0.1 ## 爆发推力上升时间常数（秒）
 @export var t_burst: float = 0.2 ## 爆发推力持续时间（秒）
-@export var E_burst: float = 60.0 ## 爆发推力能量（J）
+@export var E_burst: float = 20.0 ## 爆发推力能量（J）
 @export var t_dodge_cooldown: float = 0.5
 @export_range(0.0, 0.99) var translation_deadzone: float = 0.1
 @export var translation_exponent: float = 1.5

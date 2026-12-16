@@ -1,6 +1,6 @@
 # 《Project: 6DoF G-Frame》VR 太空机甲空战策划案
 
-- 版本：v7（敌对 MS、操控、持盾与侧窗边界）
+- 版本：v10（已定，待实施）（视角参考与座椅偏航、准星绝对牵引、持枪吸附与切换、近战突击、滚转惯性与回正、准星颜色与箭头、命中与粒子、部件分离、资源目录）
 - v4 变更：
 
   1. 冲突输入以第三、五、六节为准：左扳机为持盾，加力改为高速巡航（左摇杆前推双击），右触控板为 Pitch/Yaw，左 Grip 离合仅控制 Roll，新增闪避
@@ -22,6 +22,9 @@
   17. v5 草案（待审）：HUD 目标分为热源（敌方单位及其他热源）、距离分段（OUT_OF_RANGE/RADAR/RANGED/MELEE）、20 个标记名额、远程双 V 与近战四层静态端点；接入方式与实现差异见第十四节，D-xx 为实现差异，Q-xx 为待确认项。
   18. v5 用户确认：导弹无需锁定；超额由控制保证不出现；隐藏目标不入组；准星吸附仅对完成锁定的目标生效；座舱 HUD 以当前场景为准（原 HUD 已替换，无 HUD_Dashboard）。
   19. v6 球面 HUD 接入主场景。敌机与敌方导弹共享 20 个名额，只有敌机显示箭头和锁定框。双 V 保留为远程主体标记。加入 1 s 锁定计时和两套远近切换动画。
+- v8 变更（已定）：视角参考与座椅偏航、准星绝对牵引、持枪吸附与切换、近战突击、滚转惯性与回正、准星颜色与箭头、命中与粒子、面破坏（预切分）、资源目录。各项已并入对应章节。
+- v9 变更（已定）：视差基准与手臂阻尼/枪口一致、左摇杆双击映射与巡航退出、光剑部件分离与躯干切割、三条 FOV 曲线与闪避尘埃。各项已并入对应章节。
+- v10 变更（已定）：第一轮九项需求全部作为待实施条文保留在 4.4、5.1、5.2、5.4、6、7.5、7.6 中；v9 已实施其中的第 8 项（部件分离与躯干切割）及第 1 项的眼位对齐，其余实施状态见第九节 M8。
 - 引擎：Godot 4.7，使用 Mobile 渲染器
 - VR 插件：Godot OpenXR Vendors Plugin、Godot XR Tools
 - VR设备：Vive Pro 2
@@ -42,6 +45,12 @@
 | SAS 制动 | 取消，不设自动减速 | 已定（v4） |
 | 左 Grip | 按住为 Roll 离合，手腕横滚控制机体 Roll，不做 SAS 开关 | 已定 |
 | 高速巡航 | 左摇杆前推双击切换，松杆保持状态；移动层仅输出状态与变化信号，表现后续接入 | 已定 |
+| 视角参考点 | `SeatEyeRef` 位于球心，相机跟随参考，头显平移不改变视线原点 | 已定 |
+| 视角上限 | 视角相对座椅偏航超过 150° 时带动座椅偏航，不带动机体 | 已定 |
+| 准星与机体 | 绝对关系：准星超出死区即牵引机体，使准星保持在死区内 | 已定 |
+| 持枪辅助 | 准星靠近锁定框吸附，完成锁定后跟随；右摇杆左右切换目标（覆盖 v5 的“仅 LOCKED 吸附”） | 已定 |
+| 近战突击 | 持剑近战锁定后右扳机突击到敌方位置 | 已定（参数暂定） |
+| 滚转惯性与回正 | 松离合后 Roll 惯性滑行；左 Grip 双击回正 | 已定 |
 
 ## 二、 游戏定位与核心体验
 
@@ -57,12 +66,13 @@
 
 ### 3.1 机体操作定义
 
-- **移动**：常速Speed（即 4.3 的 `v_max`）；Surge / Sway（左摇杆）；右 Menu 上升（桌面 I/K 保留）。手柄转动不产生平移。High-speed cruising（摇杆前推双击切换，上限Speed×2，见 4.1 第 4 条）/Dodge（左/右/后向闪避，点按触发，超额定爆冲：加速度约为 3 × `a_max`、上升 0.1 s、持续 0.2 s，速度可短时冲至 `2 × v_max`；爆冲结束后由超速制动回落到 `v_max`；冷却 0.5 s，消耗能量，见 4.1 第 5 条）
+- **移动**：常速Speed（即 4.3 的 `v_max`）；Surge / Sway（左摇杆）；右 Menu 上升（桌面 I/K 保留）。手柄转动不产生平移。High-speed cruising（摇杆前推双击切换，上限Speed×2，见 4.1 第 4 条）/闪避（左/右/后向，摇杆同向双击触发，超额定爆冲：加速度约为 3 × `a_max`、上升 0.1 s、持续 0.2 s，速度可短时冲至 `2 × v_max`；爆冲结束后由超速制动回落到 `v_max`；冷却 0.5 s，消耗能量，见 4.1 第 5 条）
 - **转向**：以Godot坐标系 Yaw（绕y轴） / Pitch（绕x轴） / Roll（绕z轴）。
 - **SAS制动**：左手柄 Menu 键切换开关（默认开启）。只作用于无推杆输入的轴：开关开启时这些轴减速至 0；超过 `v_max` 时，无输入的轴无论开关状态都会自动制动，回落到 `v_max` 后，若开关关闭则停止制动。有推杆输入的轴永远不制动（见 4.1 第 6 条）。
 - **头显位姿不是机体输入**：头显位姿只代表驾驶员的视线（相对座舱），用于看向座舱各处。头部转动、平移都不驱动机体朝向、位移或飞控。机体转向来自右触控板的 Pitch/Yaw（3.2）与左手 Roll 离合（4.2）。
+  - 视角相对座椅正前方的偏航超过 150° 时，超出部分带动座椅偏航（座椅关节 `SeatYaw`），机体朝向与飞控不变。俯仰不做此限制（见 4.4）。
 - **武装**：按左右手区分。（默认右手）主武装：光束步枪+光剑；副武装：实体护盾，可以使用进入持盾状态（有单次耐久，不可一直防护，耐久100，为0退出）。
-- **瞄准**：主武器光束步枪的射击准星移动控制。
+- **瞄准**：主武器光束步枪的射击准星由右手控制。准星与机体为绝对关系：准星超出 DeadZone 即牵引机体回正，使准星保持在死区内（4.4）。持枪辅助见 5.1。
 - **挥砍**：光剑的挥砍控制。
 - **持盾**：左扳机按住时左臂将盾横置于驾驶舱下方，仅此时启用 MechaPlayer 正前方的 ShieldCollider。松开或耐久归零立即停止格挡。
 - **自动雷达**每 0.5 s 扫描机体周围 1000 m 球体，每帧更新已有目标的位置和距离。热源为父类，敌方单位继承热源。另一类热源为敌方导弹，仅显示雷达标记，无锁定、箭头或距离文字。
@@ -76,13 +86,15 @@
 | :--- | :--- | :--- | :--- |
 | 左触控屏（摇杆） | 上下左右 | 前后、左右平移（Surge / Sway） | 在机体局部坐标系内平移 |
 | 右触控屏（摇杆） | 上下左右 | 俯仰（Pitch）与偏航（Yaw） | 上推抬头、下推低头；左推左转、右推右转，均绕机体局部轴 |
-| 左 Grip（两侧握键） | 按住 | Roll 离合 | 记录按下时的局部姿态；手腕横滚偏转驱动机体 Roll（见 4.2），松开后刹停 Roll |
+| 右触控屏（摇杆）左右 | 持枪且已完成远程锁定时 | 切换远程主体 | 0.5 s 内移动准星并直接进入完成态；切换期间不牵引机体。完成后偏离超过脱离阈值则解除锁定（5.1） |
+| 左 Grip（两侧握键） | 按住 | Roll 离合 | 记录按下时的局部姿态；手腕横滚偏转驱动机体 Roll（见 4.2）。松开后改为惯性滑行，不再刹停（4.4） |
+| 左 Grip 双击 | 两次按下间隔 ≤ 0.35 s | 自动回正滚转 | 第二次按下触发回正，回正期间左 Grip 不作 Roll 输入（4.4） |
 | 右 Grip（两侧握键） | （双侧按键有一个按下即可）按住 | 播放收起步枪，手持光束军刀的动画 | 松开切回步枪 |
 | 左扳机 | 按住 | 副武器使用 | 持盾状态 |
-| 右扳机 | 按住 | 步枪射击 | 同时按右 Grip 时改为近战辅助，禁止射击 |
+| 右扳机 | 按住 | 步枪射击 | 同时按右 Grip 时改为近战辅助，禁止射击。持剑且近战锁定时，按下沿触发突击，替代按住辅助（5.2） |
 | 左手柄转动 | 仅按住左 Grip 时 | 机体横滚（Roll，见 4.2） | 只读取相对基准的 Roll 偏转；Pitch/Yaw 偏转不进入飞控，未按 Grip 时无效果 |
-| 左触控屏（摇杆）前推 | 双击切换；两次前推按下间隔 ≤ 0.35 s，每次前推量 ≥ 0.95，中间回到 0.8 以下 | 高速巡航 | 松杆不退出，再次双击退出；能量耗尽、失追踪/失焦或进入校准时取消 |
-| 左触控屏 点按 | 点按（备用：轻触，按下到抬起 ≤ 0.25 s 且位移 ≤ 0.1，见第十二节） | 闪避 | 方向取点按瞬间的摇杆方向；仅左/右/后有效，前向不触发 |
+| 左触控屏（摇杆）前推 | 双击切换；两次前推按下间隔 ≤ 0.35 s，每次前推量 ≥ 0.95，中间回到 0.8 以下 | 高速巡航 | 松杆不退出；任一方向越过 0.5 即退出（v9）；能量耗尽、失追踪/失焦或进入校准时取消 |
+| 左触控屏（摇杆）左 / 右 / 后 | 双击（两次按下间隔 ≤ 0.35 s，每次越过 0.95，中间回到 0.8 以下） | 闪避 | 双击方向即闪避方向；前向双击为巡航，不触发闪避（4.1 第 5 条） |
 | 左 Menu | 按下 | SAS 制动开关 | 默认开启 |
 | 右 Menu | 按住 | 机体上升 | 松开停止上升推力 |
 | 左手柄移动 | 锁定切换 | 切换锁定目标（辅助瞄准校准） | 手动校准已锁定目标，使辅助瞄准确定主体 |
@@ -101,12 +113,12 @@
 | heave | Float | I/K（升降），VR 右 Menu 上升 |
 | `thruster_boost` | Float | Shift（0 或 1，独立原始加力调试；不切换巡航锁定状态） |
 | `shield` | Float | Ctrl（按住持盾） |
-| `dodge_click` | Bool | Alt（按下触发闪避） |
-| `dodge` | Vector2 | WASD（触发瞬间的方向，仅左/右/后有效） |
+| `dodge_click` | Bool | 停用（v9） |
+| `dodge` | Vector2 | WASD 双击 A/D/S（双击方向，仅左/右/后有效） |
 | `sas_toggle` | Bool | Tab（按下切换 SAS） |
 | `fire_primary` | Float | 鼠标左键 |
 | `saber_stance` | Float | 鼠标右键（按住） |
-| `target_switch` | Vector2 | 左右方向键切换远程主体，按住 Shift 时保留闪避 |
+| `target_switch` | Vector2 | 左右方向键切换远程主体（v9：不再需要 Shift 屏蔽闪避） |
 
 - **依赖手柄 6DoF Pose 的功能不做键鼠映射，直接接线真实手柄**：Roll 离合（`attitude_clutch` 与左手横滚姿态）、双手位置与朝向（驱动手臂 IK）、光剑挥砍速度（右手局部线速度）。左手倾斜手势已取消，巡航与闪避方向改由摇杆决定。没有手柄时这些功能不可测，这是有意的取舍：用键盘伪造 Pose 会得到与真实手感无关的数据，还会掩盖死区、离合基准与局部速度的 bug。
 - 无手柄时仍可验证的内容：推进曲线、HUD、座舱遮挡、武器状态机、手臂网格与骨骼的静态检查。
@@ -143,13 +155,13 @@ SAS 制动可开关（默认开启），超过 `v_max` 时自动制动。SAS 关
 1. **输入整形**：摇杆向量 `u`（局部坐标，`|u| ≤ 1`）先过死区，再过幂曲线 `u' = sign(u) · |u|^1.5`。小推杆给微调，满推杆给全推力。
 2. **推进器爬升（Spool）**：实际推力指令 `c` 以一阶滞后追随 `u'`，时间常数 `τ_spool ≈ 0.15 s`。松杆时推力也按该常数衰减。起步有“点火”的迟滞，收杆有余势。
 3. **推力随速度衰减**：沿推进方向的有效推力 `F = m · a_max · c · (1 − clamp(v∥ / v_max, 0, 1)²)`，`v∥` 为速度在推进方向上的分量。只有顺着推进方向运动时才衰减，`v∥ ≤ 0`（逆向运动或静止）时衰减项为 1，反向推力不受限制。接近极速时加速越来越吃力，到达 `v_max` 时推力为 0。
-4. **高速巡航（加力）**：左摇杆前推双击切换 `cruising`，桌面以双击 W 产生相同输入。前推量达到 0.95 计一次按下，必须回到 0.8 以下才能计下一次；两次按下间隔不超过 `cruise_double_tap_window`（默认 0.35 s，可调）。单次长按不触发；双击进入后松杆保持巡航状态，再次双击退出。能量耗尽、失追踪/失焦或进入校准时取消；失追踪/失焦或进入校准时同时清空未完成的双击序列。巡航强度 `t = 1`，同时将上限提高为 `v_max_cruise = 2 × v_max`（即 3.1 的 Speed×2），`a_max` 不变。按 `t` 消耗能量槽。锁定状态不自动产生前向推力，平移仍由摇杆输入决定。移动层只输出 `normal/cruising` 状态及变化信号，本阶段不接入巡航动画、姿态或特效。
-5. **闪避（超额定爆冲，方案 B，暂定）**：
-   - **触发**：左触控屏点按（备用：轻触，见 3.2）。方向取点按瞬间的摇杆方向，仅左/右/后有效。能量不足 `E_burst` 或处于冷却中时不触发。
+4. **高速巡航（加力）**：左摇杆前推双击切换 `cruising`，桌面以双击 W 产生相同输入。前推量达到 0.95 计一次按下，必须回到 0.8 以下才能计下一次；两次按下间隔不超过 `cruise_double_tap_window`（默认 0.35 s，可调）。单次长按不触发；双击进入后松杆保持巡航状态；任一方向（含前推）越过 0.5 即退出（v9）。能量耗尽、失追踪/失焦或进入校准时取消；失追踪/失焦或进入校准时同时清空未完成的双击序列。巡航强度 `t = 1`，同时将上限提高为 `v_max_cruise = 2 × v_max`（即 3.1 的 Speed×2），`a_max` 不变。按 `t` 消耗能量槽。锁定状态不自动产生前向推力，平移仍由摇杆输入决定。移动层只输出 `normal/cruising` 状态及变化信号，本阶段不接入巡航动画、姿态或特效。
+5. **闪避（超额定爆冲，暂定）**：
+   - **触发**：左摇杆左 / 右 / 后方向双击（见 3.2）。双击方向即闪避方向；前向双击为巡航而非闪避。能量不足 `E_burst` 或处于冷却中时不触发。
    - **爆冲**：沿闪避方向施加推力，加速度目标为 `k_burst × a_max`（`k_burst` = 3），推力以 `τ_burst` 上升（0.1 s），持续 `t_burst`（0.2 s）后结束。爆冲不受第 3 条的速度衰减限制，速度上限为 `v_burst = 2 × v_max`，达到上限时推力为 0。
    - **超额定代价**：每次爆冲消耗固定能量 `E_burst`（20，暂定），与巡航共用能量槽。
    - **闪避轴的输入判定**：爆冲期间闪避方向的轴视为有输入，不受 SAS 或超速制动影响。爆冲结束后该轴恢复为无输入轴，按第 6 条回落：开关开启时减速至 0，开关关闭时超过 `v_max` 部分回落到 `v_max`。
-   - **冷却**：爆冲结束后冷却 `t_dodge_cooldown`（0.5 s）。冷却期间的点按无效。
+   - **冷却**：爆冲结束后冷却 `t_dodge_cooldown`（0.5 s）。冷却期间的双击无效。
    - 敌机闪避是否使用同一套爆冲，待定（见第十二节）。
 6. **SAS 制动**：
    - **作用范围（按轴）**：只作用于无推杆输入的轴。某轴的有效输入判定为 `|u_i| > translation_deadzone`（默认 0.1）；有输入的轴永远不制动。
@@ -166,13 +178,14 @@ SAS 制动可开关（默认开启），超过 `v_max` 时自动制动。SAS 关
 
 - **禁止 1:1 映射角度**。手腕转 90° 时机身转 90° 会让玩家无法连续翻滚，也会放大晕动。
 - **离合基准**：按下左 Grip 的瞬间，记录左手相对座舱的局部姿态为基准 `q_base`。之后每帧的偏转 `q_rel = q_base⁻¹ · q_hand`，只取相对姿态的 Roll 偏转角 `θ_z`，左手的 Pitch/Yaw 不作为转向输入。
-- **Pitch/Yaw 目标角速度**：右触控板向量 `r = (r_x, r_y)` 先限制长度 ≤ 1，再映射为 `ω_target,x = r_y · ω_max`、`ω_target,y = −r_x · ω_max`；不依赖左 Grip。Godot 局部 −Z 为前方、+Y 为上方。
+- **Pitch/Yaw 目标角速度**：右触控板向量 `r = (r_x, r_y)` 先限制长度 ≤ 1，再映射为 `ω_target,x = r_y · ω_max`、`ω_target,y = −r_x · ω_max`；不依赖左 Grip。Godot 局部 −Z 为前方、+Y 为上方。（该速率映射由 4.4 的位置牵引取代，`turn_full_deflection_deg` 与 `turn_exponent` 废止。）
 - **Roll 目标角速度**：左手横滚偏转角 `θ_z` 映射为 `ω_target,z`（下式 `i = z`），曲线比例限制在 [0, 1]。
   - 死区：`|θ_i| < 5°` 时 `ω_target,i = 0`。
   - 曲线：`ω_target,i = sign(θ_i) · ((|θ_i| − θ_dead) / (θ_max − θ_dead))² · ω_max`。
 - **力矩实现**：三轴各自按 `τ_i = I_i · clamp((ω_target,i − ω_i) / τ_resp, −α_lim, +α_lim)` 施加力矩，`I_i` 为该轴的转动惯量（惯性张量取对角近似）。
 - **响应时间与角加速度上限的选择**：当该轴目标为 0、`|ω_target,i| < |ω_i|`（该轴正在减速），或该轴为 Roll 且离合松开时，`τ_resp = τ_brake`、`α_lim = α_max_brake`（刹停）；其余情况 `τ_resp = τ_rot`、`α_lim = α_max`（加速）。角加速度受限，所以转向有起势与收势，大幅度偏转也不会瞬间转到最大角速度。
 - **松开离合**：只令 `ω_target,z = 0`，使用 `τ_brake` 与 `α_max_brake` 刹停 Roll；Pitch/Yaw 继续由右触控板控制，右触控板回中时对应轴刹停。
+  - Roll 松开后改为惯性滑行，不使用 `τ_brake` 刹停，而用 `τ_roll_coast` 与 `α_roll_coast` 缓慢衰减（4.4）。现有刹停会使滚转在约 0.3 s 内停止，是“滚转惯性弱”的直接原因。Pitch/Yaw 规则不变。
 - 离合基准与偏转角取自左手相对座舱的**局部**姿态（见 7.1 第 3 条）。该输入必须来自真实手柄（3.3）。
 
 ### 4.3 待调参数与验收
@@ -183,17 +196,26 @@ SAS 制动可开关（默认开启），超过 `v_max` 时自动制动。SAS 关
 | `v_max` | 90 m/s | 常速 Speed，常规极速 |
 | `v_max_cruise` | 2 × `v_max` | 高速巡航上限（3.1 的 Speed×2） |
 | `τ_spool` | 0.15 s | 推进器爬升时间常数 |
-| `k_burst` | 3 | 爆冲加速度倍数（相对 `a_max`，超额定） |
+| `k_burst` | 3（待确认，推荐 4） | 爆冲加速度倍数（相对 `a_max`，超额定）。按 `τ_burst` 解析式，`k_burst` = 3 时闪避增速约 20.4 m/s，= 4 时约 27.2 m/s，后者满足 25–40 m/s 验收（M8） |
 | `τ_burst` | 0.1 s | 爆冲推力上升时间常数 |
 | `t_burst` | 0.2 s | 爆冲持续时间 |
 | `v_burst` | 2 × `v_max` | 爆冲速度上限 |
 | `E_burst` | 20 | 单次爆冲消耗的能量（能量槽上限 100，暂定） |
 | `t_dodge_cooldown` | 0.5 s | 闪避冷却时间 |
+| `cruise_exit_threshold` | 0.5 | v9：任一方向越过该值即退出巡航（4.1 第 4 条） |
 | `ω_max` | 2.2 rad/s | 最大转向角速度 |
 | `α_max` | 6 rad/s² | 转向角加速度上限（加速） |
 | `α_max_brake` | 14 rad/s² | 刹停角加速度上限（松离合或减速） |
 | `τ_rot` | 0.2 s | 加速时角速度误差的响应时间常数 |
 | `τ_brake` | 0.1 s | 松离合或减速时的响应时间常数，使刹停足够快 |
+| `τ_pull` | 0.25 s | 准星牵引的位置控制时间常数，`ω_target = clamp(e / τ_pull, ±ω_max)`（4.4） |
+| `τ_roll_coast` | 0.8 s | 暂定：松离合后 Roll 惯性滑行的衰减时间常数（4.4） |
+| `α_roll_coast` | 2 rad/s² | 暂定：Roll 惯性滑行的角加速度上限（4.4） |
+| `K_level` | 1.2 1/s | 暂定：双击回正的比例增益（4.4） |
+| `ω_level_max` | 1.2 rad/s | 暂定：回正最大角速度 |
+| `ψ_view_max` | 150° | 视角相对座椅的偏航上限，超出部分由座椅偏航承担 |
+| `τ_seat` | 0.2 s | 暂定：座椅偏航跟随的时间常数 |
+| `ω_seat_max` | 2.2 rad/s | 暂定：座椅偏航最大角速度 |
 | `a_brake` | 80 m/s² | SAS 制动加速度上限 |
 | `v_soft` | 8 m/s | SAS 制动力渐弱的速度范围（刹停时）或超速量范围（超速制动时） |
 | SAS 开关 | 开启 | 左 Menu 切换 |
@@ -201,23 +223,53 @@ SAS 制动可开关（默认开启），超过 `v_max` 时自动制动。SAS 关
 
 验收：以满推杆起步，速度曲线应呈非线性（先慢后快、末段收敛到 `v_max`）；SAS 关闭时松杆后速度保持不变（无阻尼），仅推进器爬升曲线衰减；SAS 开启时，松杆的轴减速至 0，推杆有输入的轴不被制动（满推杆时速度不受 SAS 限制，可达 `v_max`）；超过 `v_max` 时，即使 SAS 关闭，无输入轴也会回落到 `v_max`，且在 `v_max` 处停止制动；反向推杆时，反向推力不受 `v_max` 衰减限制；转向在偏转稳定后约 `3τ_rot` = 0.6 s 内进入稳态（95% 目标角速度），受 `α_max` 限幅时允许至 0.7 s；松离合后 0.5 s 内 Roll 角速度小于 0.1 rad/s（Pitch/Yaw 回中后按同一标准验收）（由 `τ_brake` 保证，`2.2 · e^(−0.5/0.1)` ≈ 0.015 rad/s）。闪避：点按后 `t_burst` 内速度增加约 25 至 40 m/s；爆冲期间闪避轴不受制动；爆冲结束后无输入轴按第 6 条回落；能量低于 `E_burst` 或冷却中，点按无效。以上数值均为初始猜测，需在 M2 实测调校。
 
+### 4.4 准星牵引（绝对关系）、视角上限与滚转回正
+
+- **绝对关系**：准星方向由右手相对校准姿态决定。准星在 DeadZone 内时不牵引机体；准星超出 DeadZone 时，机体按越界量牵引，使准星回到死区边界内。牵引中准星始终位于死区内，不因机体转动而偏离。
+- **牵引（位置控制，替代 v7 的速率映射）**：对 Yaw 与 Pitch 两轴，设越界角 `e_i = sign(θ_i) · max(0, |θ_i| − θ_dead,i)`，目标角速度 `ω_target,i = clamp(e_i / τ_pull, −ω_max, +ω_max)`。仍由 4.2 的角加速度限幅与惯性响应执行，因此保留起势与收势。
+- **视角上限（带动座椅，不带动机体）**：
+  - 座椅偏航关节 `SeatYaw` 挂在 `MechaPlayer` 下，承载 `CockpitInterior` 与 `XROrigin3D`。座椅偏航只改变座舱子树的朝向，不改变机体刚体的朝向，飞控与推进不受影响。
+  - 设头显相对座椅正前方的偏航为 `ψ_view`。当 `|ψ_view| > ψ_view_max`（150°）时，座椅偏航以一阶滞后追随超出量：`ω_seat = clamp((|ψ_view| − 150°) · sign(ψ_view) / τ_seat, ±ω_seat_max)`，直到头显相对座椅的偏航回到 150° 以内。
+  - Pitch 不做此限制。头显位姿仍不写入 `MechaPlayer` 的任何力或力矩。
+  - 座椅转动时，HUD 球面与 DeadZone 随座舱一起转动（挂在座椅下），牵引与判定都在座舱坐标内，因此不变。舱外双臂不随座椅转动：`ArmRig` 挂在机体坐标下，手柄位姿先经座椅偏航换算到机体坐标（`pose_body = SeatYaw · pose_seat`），再驱动手臂 IK。`SeatYaw` 的转轴过 `SeatEyeRef`（球心），初始状态下 ArmRig 原点与球心重合。
+- **滚转惯性与回正**：
+  - 松离合：不刹停。Roll 以 `τ_roll_coast` 衰减，角加速度上限为 `α_roll_coast`。
+  - 双击回正（一次性回正）：左 Grip 在 0.35 s 内两次按下（按下阈值 0.6、松开阈值 0.4，同 3.2）。第二次按下触发一次回正，回正期间 Roll 输入被屏蔽。回正目标 `ω_target,z = clamp(−K_level · θ_z, ±ω_level_max)`，`θ_z` 为机体滚转角（与 HUD 滚转刻度一致）。`|θ_z| < 1°` 且 `|ω_z| < 0.02 rad/s` 时结束。
+  - 回正期间若左 Grip 再次按下，取消回正，恢复离合记录。
+- 本节取代 4.2 与 4.3 中与之冲突的 Roll 验收。其余参数均为暂定，需戴头显调校。
+
 ---
 
 ## 五、 武器与光剑
 
 ### 5.1 光束步枪
 
-- **锁定与辅助瞄准**按第六节的倒三角范围判定远程追踪，持续 1 s 后完成。可手动切换远程主体。后续软吸附仅允许作用于 LOCKED，原定约 25% FOV 的范围与强度待实测。本轮保留原始输入和飞行、攻击逻辑。
+- **锁定与辅助瞄准**按第六节的倒三角范围判定远程追踪，持续 1 s 后完成。可手动切换远程主体。吸附范围与强度见下方“持枪辅助”。本轮保留原始输入和飞行、攻击逻辑。
+- **持枪辅助**：
+  1. **吸附**：准星进入锁定框（倒三角）后，向框中心吸附。吸附范围为框半宽（约 2.9°，由 `lock_size` 与球面半径得出），强度为每帧插值系数（暂定 0.6）。TRACKING 阶段即吸附，覆盖 v5 的“仅 LOCKED 吸附”决定。
+  2. **跟随**：完成锁定后，准星位置跟随目标在座舱球面上的方向，随目标移动。
+  3. **切换**：完成锁定后，右摇杆 X 轴越过 0.5 阈值，切换到下一个可见远程候选。切换期间不牵引机体。准星 0.5 s 内移动到新目标，并直接进入完成态，播放 `aim_lock` 完成动画（12 帧，0.40 s），不再等待 1 s。
+  4. **脱离（阈值按数据定）**：锁定框边长 `lock_size` 为 0.20 m，球面半径 2 m，框半宽对应的视角为 atan(0.1 / 2) ≈ 2.9°。脱离阈值取其 2 倍，即准星与目标中心的夹角超过约 5.7° 并持续 0.3 s，解除完成态，进入自由准星，恢复 4.4 的绝对牵引。0.3 s 的持续时间用于过滤手抖导致的反复进出。目标隐藏、超出 800 m 或失效时同样解除，回到 TRACKING 或雷达态。
 - **能量槽（EN）**：每发消耗能量，连射过快进入冷却。鼓励“点射 + 近战收割”的节奏。
 
 ### 5.2 光束军刀
 
 - **挥击判定**
   1. 右 Grip 切换至光剑，松开回到步枪。
-  2. 同按右扳机进入辅助，松开任一键取消辅助。
 
-- **近战突进辅助**：朝 30 m 内的有效近战主体转动机体并突进，保留头显局部姿态。无目标时不突进。HUD 近战阈值仍为 100 m。
-- **切裂**：切裂以刀刃碰撞体扫过的路径绘制特效，并对路径上处于进展范围内的敌方单位造成伤害。
+- **近战突击**（速度与停止距离为暂定参数）：持剑（右 Grip）且处于近战锁定时，按下右扳机（按下沿）触发：
+  1. 锁定敌方当前位置 `P_lock`，不跟随目标移动；
+  2. 机体正方向以 4.4 的位置控制转向 `P_lock`，角速度受 `ω_max` 与 `α_max` 限制；
+  3. 对准后以巡航速度直线推进，目标速度暂定 `v_max_cruise`（2 × `v_max` = 180 m/s）。推力沿机体正方向，经 `_integrate_forces` 施加，不直接写速度；
+  4. 停止条件（任一）：机体与敌方的距离进入攻击范围（暂定为光剑刀刃有效长度约 12 m）；突击时间达到 3 s；松开右 Grip；机体受击失去控制；
+  5. 停止后不再推进，SAS 与超速制动按 4.1 第 6 条恢复。
+- 原“同按右扳机进入辅助、松开取消”与“近战突进辅助”规则已由本条取代。HUD 近战阈值仍为 100 m。
+- **切裂（v9 重写，躯干切割见 5.5）**：
+  1. 每物理帧以刀刃根部（`EMITTER`）与尖端（`TIP`）各发射一条射线，起点为上一帧位置、终点为当前位置。两条射线覆盖刀刃扫掠路径，不再使用多采样扫掠面。
+  2. 射线与敌机各部件碰撞体求交，取最近的部件及其权重 `w`（5.5）。
+  3. 伤害 `damage = round(DAMAGE[SABER] × w)`。同一挥击对同一部件只结算一次。
+  4. 每次有效接触，在右手柄发出一次震动脉冲（暂定振幅 0.6、持续 80 ms，同一挥击内间隔不少于 0.1 s）。
+  5. 接触期间，在接触点沿扫掠路径每 0.03 s 生成一批火花粒子（沿刀刃运动方向喷溅，寿命 0.15 s，暂定）。
 
 ### 5.3 触觉反馈（VR 设备可能无震动，视情况而定）
 
@@ -227,6 +279,32 @@ SAS 制动可开关（默认开启），超过 `v_max` 时自动制动。SAS 关
 | 步枪开火 | 短促脉冲，模拟后坐 |
 | 光剑砍中装甲 | 高强度瞬时脉冲 + 火花粒子 |
 | 拼刀 | 与砍中相同的强脉冲 |
+| 光剑扫掠接触敌机 | 短促脉冲（5.2 第 4 条） |
+| 部件分离（5.5） | 强脉冲 |
+
+### 5.4 命中特效
+
+- **光束步枪**：射线命中热源（敌机 Hitbox 或导弹）时，在命中点生成一个 billboard 圆形爆炸面，模拟高达太空战的爆炸感。用放大与淡出两段动画，寿命暂定 0.25 至 0.35 s，配色暂定为 `ENEMY_FX` 外圈加白色核心（暂定）。
+- **实现要点**：billboard 仅用于世界空间特效，不用于 HUD 球面标记（第六节禁止项仍有效）。同一帧多次命中合并为一个面，使用对象池（与 `beam_bolt.gd` 的池化方式一致）。命中点取 `hit.position`。
+- **光剑**：命中效果复用 `Combat.spark_mesh` 的火花，待实测。
+
+### 5.5 部件分离与躯干切割（v9，已定）
+
+- **部件与权重**：
+
+| 部件 | 骨骼 | 权重 | 伤害系数 | 分离方式 |
+| :--- | :--- | :---: | :---: | :--- |
+| 躯干 | Root、Hips、Spine、Chest、UpperChest | 1.0 | ×1.0 | 方案 A：平面切割，仅作用于躯干网格 |
+| 头部 | Neck、Head | 0.5 | ×0.5 | 整体分离，断点在 Neck 连接处 |
+| 四肢主段 | Shoulder、UpperArm、LowerArm、UpperLeg、LowerLeg（左右） | 0.5 | ×0.5 | 整体分离，断点在被击段的近端关节 |
+| 四肢末端 | Hand（含手指）、Foot、Toes | 0.2 | ×0.2 | 不分离，只受伤害 |
+
+- **分离规则**：被击中的段与其远端各段整体脱离，断点为被击段的近端关节。例如击中前臂，则前臂与手一起脱离，断点在肘部；击中手或手指，只结算伤害（×0.2）。
+- **碰撞体**：每个部件一个凸包或胶囊碰撞体，通过 `BoneAttachment3D` 绑定到对应骨骼，与 `ENEMY_LAYER` 同层。原有单一 `Hull` 胶囊由部件碰撞体替代。
+- **模型拆分（已授权）**：`Model/Dom/dom.glb` 的 `DomShell` 当前为单一蒙皮网格（10 个材质组）。在 Blender 中按骨骼权重拆分为躯干、头部、四肢段、末端的独立网格，全部共用同一 Skeleton；改动前备份原文件。拆分产物暂放 `Model/Dom/`，资源目录整理（7.6）另行执行。
+- **分离物理**：分离件转为 RigidBody3D，保留分离瞬间的骨骼姿态（烘焙为静态网格）。初速度为断点处速度的切线分量，加小幅随机角速度。寿命 4 s 后淡出（暂定）。
+- **连接部效果**：断点处生成热熔效果（橙红发光环与边缘熔化粒子，0.5 s）、漏电电弧（3 至 4 条随机折线，每 0.05 s 重生，共 0.4 s）及一次小型 billboard 爆炸（5.4 的圆形爆炸面，电弧配色，暂定）。
+- **躯干切割（方案 A，范围限定）**：只对躯干网格做平面裁剪，不影响其他部件。切割平面由刀刃方向 `b`（`EMITTER`→`TIP`）与挥动速度 `v` 的叉积 `n = normalize(b × v)` 确定，并过接触点。封口多边形三角化。每次挥击最多切割一次。两半以 RigidBody3D 分离，初速度为切线分量。烘焙蒙皮网格的 API 需在 Godot 4.7 中核实（待验证）。
 
 ---
 
@@ -242,25 +320,27 @@ SAS 制动可开关（默认开启），超过 `v_max` 时自动制动。SAS 关
    - **外景（机体视角，机甲尺度）**：舱外机甲双臂与光剑。右手柄旋转 1:1 驱动机甲右臂旋转，挥砍方向符合直觉。
 5. **HUD 位置**：HUD 必须是 3D 空间中距离眼睛 1.5 至 3 m 的面板，不能贴在屏幕空间。否则双眼无法同时对焦，产生重影。
 6. **加速与闪避的视觉反馈**：`MechaPlayer/FlightFeedback` 只读飞控实际施加的机体局部推力。起步、变向加速、巡航加速与成功的闪避均有反馈。按键被冷却或能量条件拦截时不额外触发。纯滑行、恒速巡航和 SAS 自动制动不产生新的推进反馈。
-   - 桌面：普通满推时 FOV 增大约 3.6°，强爆冲最多增大 6°，起效和回落时间常数分别为 0.055 s 和 0.18 s。相机沿推力反方向短促震动，以欠阻尼弹簧回弹，最大推力对应的平衡位移为 2.8 cm。持续匀推时不连续摇晃。
+   - 桌面 FOV 分三条独立曲线（v9）：移动峰值 +3.6°（起效 τ 0.10 s，回落 τ 0.35 s）；巡航稳态 +6°（进入 τ 0.35 s，退出 τ 0.6 s）；闪避峰值 +8°（起效 τ 0.03 s，回落 τ 0.25 s）。三条曲线由两级滞后滤波实现，回落带拖尾。闪避时尘埃流速 ×1.8、拖迹 ×2.0、亮度 +0.3，随爆冲强度渐入，结束后 0.3 s 回落。相机沿推力反方向短促震动，以欠阻尼弹簧回弹，最大推力对应的平衡位移为 2.8 cm。持续匀推时不连续摇晃。
    - VR：保留 OpenXR 双眼投影、头部姿态和控制器坐标。座舱美术层沿推力方向轻移，模拟眼位反向位移，满反馈时平衡位移为 4 mm。加速时尘埃拖迹相应拉长。将 `xr_parallax_m` 设为 0 可关闭座舱位移。
 
 ### HUD 元素设计清单（美术用）
 
 - **仪表板**已从主场景移除。生命值、能量槽、武器状态等的显示位置待另定（D-18）。
 - **球面标记层（半径 2 m，球面贴附）**：
-  - 球心取 `MechaPlayer/CockpitInterior/HUD_Sphere` 原点，跟随机体，不跟随头部。距离单独以 `MechaPlayer` 原点为基准。
+  - 球心取 `SeatEyeRef`（座舱眼位参考，位于球心），跟随机体，不跟随头部。`HUD_Sphere` 原点与之重合。目标方向、准星方向与 DeadZone 判定都以该参考为起点。距离单独以 `MechaPlayer` 原点为基准。
   - 朝向：每个标记的法线指向球心，上方向取机体上方（极点附近退化时回退到机体前向的侧向基）。不使用 Godot 的 `BILLBOARD`，因为它让面片与屏幕平行，标记会随头部转动而偏离球面。眼睛相对球心约 3 cm 偏移，在 2 m 处朝向差约 1°，可以忽略。
   - 标记位置：目标相对球心的单位方向 × 2 m。深度固定为球面半径，只编码方向，不用深度表现距离，以避免双眼聚散冲突。
   - 距离：标记右下角的文字，显示敌方单位与机体的距离。
   - 中心锚点：位于机体前向的静态锚点，指示机体前向和武器默认瞄准点。当前场景中，中心准星随滚转旋转的部分是 `SmReticleRotating` 网格；`hud_sphere.gd` 的 `_center` 锚点由 `center_texture` 槽驱动，场景未填（D-15）。
-  - 动态准星独立跟随右手。完成远程锁定时播放确认动画，随后恢复为随手移动的粉色准星。近战、远近切换、校准、失去控制、XR 瞄准姿态无效和持光剑期间隐藏自由准星。
+  - 动态准星独立跟随右手。完成远程锁定时播放确认动画，随后恢复为随手移动的准星（默认颜色，不着色）。近战、远近切换、校准、失去控制、XR 瞄准姿态无效和持光剑期间隐藏自由准星。
   - **座舱 HUD 场景（以当前场景为准，已确认）**：`XiGundam_HUD_Meshes/HUD_Sphere.tscn` 为座舱 HUD 资源，包含 11 个带动画的层（`SmWaveTiles`、`SmStaticAuxTinted`、`SmPitchTicks`、`SmRailArt`、`SmRailTicks`、`SmSideWindowLDots`、`SmSideWindowRDots`、`SmStaticColor`、`SmStaticCoreTinted`、`SmReticleStatic`、`SmSlashes` 下的 `SmReticleRotating`）及座舱装配 `Cockpit_Assembly`。`SideWindow_Dots` 自转未实现（见 `cockpit/README.md`）。
   - 雷达标记使用提供的透明原图 `Image/HUD/Target/radar.png`。敌机升级为远程框或近战框时原位替换，导弹在所有距离档只用雷达标记。
   - 远程候选显示倒三角框。唯一的远程主体增加双 V，追踪时随同一目标移动，在框内由上向下归位，完成后固定保留。初始位移取框高参数的 10%，用 1 s 线性归位。
   - 近战敌机优先成为主体，使用近战图案。同一目标继承完成态，换目标时清空旧进度和完成态。
   - 标记的球面尺寸固定。只有显示图案的敌方单位在右下角显示整数米距离。
   - 仅敌方单位显示边缘箭头。DeadZone 内显示正常图案。越界时普通敌机只显示箭头，前方主体同时保留图案和箭头，后方仅显示箭头。箭头放在方向射线与矩形的交点并朝外。导弹越界后隐藏，无箭头。
+  - 箭头放大（暂定 0.08 m 增至 0.12 m），颜色偏红（暂定 `#FF5A5A`），与默认色交替作为替换帧闪动（暂定 3 Hz）。
+  - 准星、锁定框、双 V、雷达框与箭头统一使用贴图原色，不用 `Combat.GreenPath` 着色。特殊锁定的颜色变化保留（如 6 节事件表中的近战完成冷白转淡红）。
   - 滚转刻度：机体倾斜角指示，对应机动时的侧翻角度。最外侧刻度（`SmReticleStatic`）相对座舱固定；中央准星与内侧刻度（`SmReticleRotating`）随机体滚转，由 `hud_sphere.gd` 的 `_update_roll_scale` 驱动。
 - **DeadZone**：HUD_Sphere 下 SmSideWindowLDots 和 SmSideWindowRDots 两侧网格顶点经节点变换后投影到座舱切平面，取左右合并的最大绝对横、纵坐标作为以机头为中心的矩形半范围。
   - 判定：以机体前向为深度轴，目标方向 `d` 的投影坐标 `x = d.x / d.z`、`y = d.y / d.z`（仅 `d.z > 0` 有效）落入矩形内，则位于 DeadZone 内。背后（`d.z ≤ 0`）一律视为 DeadZone 外。
@@ -320,6 +400,7 @@ SAS 制动可开关（默认开启），超过 `v_max` 时自动制动。SAS 关
 - **空间尘埃**
   - `CockpitInterior/SpaceDust` 使用一组局部坐标 `GPUParticles3D`，初始预算为 768 粒。CPU 每帧更新整体位移、拖迹和亮度，GPU 在边长 72 m 的空间内循环分布粒子。机体局部速度决定反向流动，转头不改变流向。
   - 距机体 6 m 内和 35 m 外完全透明，过渡区渐隐。速度 ≤ 0.5 m/s 时停绘，至 12 m/s 渐亮。保留深度测试，关闭投影，先于 HUD 混合。可用 `dust_enabled` 单独关闭，一体机预算留待 M2.5 实测。
+- **座舱撞击粒子**：在 `CockpitInterior` 下新增 `ImpactFX`（GPUParticles3D 或网格拖尾）。参考 `docs/` 外的用户视频（12月13日(1)-1.mp4）抽帧：粉紫色短虚线粒子轨迹斜向划过座舱玻璃，撞击点有放射状粉白火花。粒子从玻璃面上的随机点发出，沿切向流动后消散，寿命约 0.3 至 0.6 s（暂定）。触发条件为敌方光束命中玩家时触发，并加低频随机擦过；颜色粉紫。与空间尘埃分离，`ImpactFX` 可单独开关。
 
 - **舒适遮罩**
   - `XRCamera3D/ComfortVignette` 按机体角速度大小收窄可见范围，单独转头或直线加速不触发。默认由 0.35 rad/s 开始，至 2.0 rad/s 达到最大，收拢和放开的时间常数分别为 0.08 s 和 0.22 s。
@@ -347,7 +428,9 @@ SAS 制动可开关（默认开启），超过 `v_max` 时自动制动。SAS 关
 2. **`XROrigin3D` 作为机甲刚体的子节点**，固定在座椅位置，不挂任何步行脚本。
 3. **离合基准取局部姿态**：读取 `LeftHand.transform.basis`（相对于座舱），不读全局姿态。若读全局姿态，机身转动会改变手柄全局姿态，形成正反馈，机身越转越快。
 4. **挥剑速度取局部速度**：`(RightHand.position − prev_local_pos) / delta`。若用世界速度，机体以 100 m/s 推进时，即使手不动，光剑也会一直判定为挥砍。
-5. **头显位姿不进入飞控**：`XRCamera3D` 只决定驾驶员视线，飞控与离合只读取 `LeftHand`、`RightHand` 与 Action Map 的输入。头显位姿变化不得写入 `MechaPlayer` 的任何力或力矩。
+5. **头显位姿不进入飞控**：`XRCamera3D` 只决定驾驶员视线，飞控与离合只读取 `LeftHand`、`RightHand` 与 Action Map 的输入。头显位姿变化不得写入 `MechaPlayer` 的任何力或力矩。例外：视角偏航超过 150° 时由座椅偏航关节 `SeatYaw` 承担，不改变机体刚体（见 4.4）。
+6. **视角参考**：`SeatEyeRef`（`Marker3D`，位于球心）是唯一眼位参考。`XROrigin3D` 每帧平移，使 `XRCamera3D` 的世界位置等于 `SeatEyeRef`，头显平移不改变视线原点，头显旋转保留。`SeatEyeRef`、`XROrigin3D` 与 `HUD_Sphere` 都挂在 `SeatYaw` 下，随座椅偏航一起转动。实现需在物理插值下验证，避免视线抖动。 校准基准（v9）：`SeatEyeRef` 与 `HUD_Sphere` 位于 `CockpitInterior` 下的 (0.0775, 0, −1.0269)（HEAD 值）；`XRCamera3D` 不设局部偏移，其位置完全由 `XROrigin3D` 跟随 `SeatEyeRef` 决定；`ArmRig` 原点取同一点。
+7. **锁定与方向的起点**：热源方向、准星方向与 DeadZone 判定统一以 `SeatEyeRef` 为起点。`target_tracker.gd` 的 `hud.to_local(pos)` 与 `hud_sphere.gd` 的投影都基于球心，因此球心必须与 `SeatEyeRef` 重合。距离仍以 `MechaPlayer` 原点为基准。
 
 ### 7.2 节点树
 
@@ -358,6 +441,8 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 ├── MechaCollisionShape (CollisionShape3D)
 ├── CockpitInterior (Node3D)                 # 1:1 座舱静态结构
 │   ├── CockpitFrameMesh (MeshInstance3D)    # 窗框、座椅、踏板
+│   ├── SeatEyeRef (Marker3D)                  # 视角参考，位于球心，相机跟随此点
+│   ├── ImpactFX (GPUParticles3D)              # 座舱撞击粒子
 │   ├── SpaceDustGPUParticles (GPUParticles3D)
 │   ├── HUD_Dashboard (XRToolsViewport2DIn3D)    # 1.5 m 仪表板（已从当前场景移除，以当前场景为准，D-18）
 │   └── HUD_Sphere (Node3D)                      # 2 m 球面标记层，标记法线指向球心，球心为座椅眼位参考（当前场景位置为静态偏移，待核实，D-16）
@@ -376,6 +461,8 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 └── FlightControlSystem (Node)              # 飞控与武器状态机
 ```
 
+`SeatYaw`（Node3D，座椅偏航关节）是 `MechaPlayer` 的子节点，`CockpitInterior` 与 `XROrigin3D` 挂在其下。`ArmRig` 不挂在 `SeatYaw` 下，保留在机体坐标。上图为平铺表示，以此说明为准。
+
 ### 7.3 OpenXR Action Map
 
 在 `项目设置 → XR → OpenXR → Action Map` 中定义逻辑动作，不在代码里写死按键名。
@@ -386,9 +473,9 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 | `pitch_yaw` | Vector2 | 右 | 上下为 Pitch，左右为 Yaw |
 | `attitude_clutch` | Float | 左 | Roll 离合（左 Grip 按住，读取相对基准的手腕横滚） |
 | `thruster_boost` | Float | 左 | 高速巡航强度 `t`（由前推双击锁定的 `cruising` 状态合成，见 4.1 第 4 条） |
-| `dodge_click` | Bool | 左 | 触控屏点按（闪避触发） |
-| `dodge_tap` | Bool | 左 | 触控屏轻触（备用闪避触发，见 3.2） |
-| `dodge` | Vector2 | 左 | 闪避方向（点按瞬间的摇杆方向，见 4.1 第 5 条） |
+| `dodge_click` | Bool | 左 | v9 停用，闪避改由 `move_horizontal` 双击判定（备用绑定保留） |
+| `dodge_tap` | Bool | 左 | v9 停用（同上） |
+| `dodge` | Vector2 | 左 | 闪避方向（`move_horizontal` 双击方向，见 4.1 第 5 条） |
 | `sas_toggle` | Bool | 左 | Menu 键（SAS 开关） |
 | heave | Bool | 右 | Menu 按住上升 |
 | `shield` | Float | 左 | 持盾（左扳机） |
@@ -408,6 +495,84 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 - 刷新率：目标 90 Hz，至少 72 Hz。
 - 光剑：原型期可用叠加透明 Additive Shader 圆柱体模拟白芯与外发光，代替全屏 Glow，降低一体机开销。
 - 注视点渲染（Foveated Rendering）：在 Vendors 插件中按需开启，留给性能优化阶段。
+
+### 7.5 粒子与特效
+
+- **光束弹加长**：`weapons/beam/beam_bolt.gd` 的 `length` 由 16 m 拉长（暂定50 m）。`width` 暂不变，突出光束感。命中爆炸面见 5.4。
+- **敌机尾迹**：`EnemyTrail` 为敌机白色尾焰，随机体运动拖出，用于运动轨迹标记，仅作表现，不参与判定，玩家机体不加。实现可沿用 `beam_saber.gd` 的 ImmediateMesh 条带采样，采样寿命暂定 0.12 s，颜色由白渐隐。
+- **座舱撞击**：见第六节。
+- **预算**：粒子与尾迹的数量在 M2.5 一体机帧率测试中一并复测。
+
+---
+
+### 7.6 资源目录规范
+
+#### 目标结构（保留 addons）
+
+```text
+res://
+├── addons/                 第三方插件（保持，Godot 插件路径固定）
+├── Tscn/                   场景 .tscn
+│   ├── cockpit/            mecha_player、enemy_ms、hud_overlay、lock_transition、HUD_Sphere
+│   ├── flight/             debug_flight、combat_demo
+│   ├── arm/                arm_rig
+│   └── space/              kepler_rift、SapaceStation
+├── resource/               非脚本资源
+│   ├── Model/              .glb / .obj / .mtl；source/ 放 .blend 与备份
+│   ├── texture/            .png / .svg，按 HUD、space、model 分子目录
+│   ├── material/           材质实例 .tres、SpriteFrames 等
+│   └── config/             GameAssets、aim_settings、enemy_*.tres
+├── scripts/                脚本 .gd 与 .uid
+│   ├── shader/             .gdshader 单放
+│   └── cockpit/ debug_flight/ weapons/ arm_rig/ config/ space/   各模块的 tests/ 保留在模块下
+├── docs/                   策划案、地图设计、HUD 参考视频
+└── project.godot、icon.svg、openxr_action_map.tres、export_presets.cfg   固定在根目录，不移动
+```
+
+#### 映射（现路径 → 目标）
+
+| 现路径 | 目标 |
+| :--- | :--- |
+| `Model/Arm/*.glb`、`Model/Dom/dom.glb`、`Model/BeamSaber/*.glb`、`Model/Space Station/ion_hurdle_station.glb` | `resource/Model/` |
+| `Model/Arm/*.png`、`Model/BeamSaber/*.png`、`Model/Space Station/*.png` | `resource/texture/` 对应子目录 |
+| `Model/Space Station/SapaceStation.tscn` | `Tscn/space/` |
+| `Image/HUD/**/*.png`、`edge_arrow.svg` | `resource/texture/HUD/` |
+| `Image/HUD/Target/Lock/lock_transitions.tres` | `resource/material/` |
+| `XiGundam_HUD_Meshes/Meshes/*.obj`、`HUD.mtl` | `resource/Model/HUD/` |
+| `XiGundam_HUD_Meshes/Cockpit_Assembly/*.glb` | `resource/Model/cockpit/`；其 png 放 `resource/texture/cockpit/` |
+| `XiGundam_HUD_Meshes/Textures/*.png` | `resource/texture/HUD/` |
+| `XiGundam_HUD_Meshes/HUD_Sphere.tscn` | `Tscn/cockpit/` |
+| `cockpit/*.tscn` | `Tscn/cockpit/` |
+| `cockpit/*.gd`、`cockpit/tests/` | `scripts/cockpit/` |
+| `cockpit/seat_frame.tres`、`seat_padding.tres` | `resource/material/` |
+| `cockpit/aim_settings.tres` | `resource/config/` |
+| `debug_flight/*.tscn` | `Tscn/flight/` |
+| `debug_flight/*.gd`、`tests/` | `scripts/debug_flight/` |
+| `debug_flight/*.gdshader` | `scripts/shader/` |
+| `weapons/**/*.gd`、`*.tscn` | `scripts/weapons/`；场景进入 `Tscn/flight/` 或 `Tscn/weapons/` |
+| `weapons/**/*.gdshader` | `scripts/shader/` |
+| `weapons/saber/saber_model.tscn` | `Tscn/weapons/` |
+| `arm_rig/*.tscn` | `Tscn/arm/` |
+| `arm_rig/*.gd`、`tests/` | `scripts/arm_rig/` |
+| `arm_rig/blender/**` | `resource/Model/source/`（备份文件一律保留，删除需单独确认） |
+| `config/*.tres` | `resource/config/` |
+| `config/*.gd` | `scripts/config/` |
+| `Scene/kepler_rift/*.tscn` | `Tscn/space/` |
+| `Scene/kepler_rift/*.gd` | `scripts/space/` |
+| `Scene/kepler_rift/*.gdshader` | `scripts/shader/` |
+| `Model/Dom/dom.glb.2026-12-17.bak` | `resource/Model/source/`（v9 备份，不删除） |
+| `cockpit/enemy_part.gd`、`weapons/saber/torso_cut.gd`、`weapons/saber/sever_fx.gd` | `scripts/cockpit/`、`scripts/weapons/`（v9 新增） |
+| `cockpit/tests/saber_parts_test.gd` | `scripts/cockpit/tests/`（v9 新增） |
+| `cockpit/hud_dashboard.tscn` | 无引用，策划案 14.6 记载已删除但文件仍在；待确认后删除或归档 |
+| `docs/` | 保持 |
+
+#### 执行与检查
+
+1. 在 Godot 编辑器的 FileSystem 面板移动文件，保留 uid 与 `.import`。若改用 shell，必须同时移动 `.uid` 与 `.import`，且不能破坏 `.godot` 缓存。
+2. 移动后，编辑器会更新场景与资源之间的依赖。但 GDScript 字符串中的 `res://` 是否会被编辑器更新，**待核实**。按映射表用 `grep -rn "res://" --include=*.gd` 逐条检查并改写，包括 `config/game_assets.gd` 的 `load`、各 `preload`。
+3. 检查：编辑器无缺失依赖报错；所有 `res://` 字符串指向存在的文件；headless 运行全部测试。
+4. 不删除任何文件。`arm_rig/blender` 的时间戳备份与 `.blend1` 只归档，删除需单独确认（规则第 4 条）。
+5. 不提交。每一步改动用 `git status` 查看 rename 结果。
 
 ---
 
@@ -450,6 +615,33 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 - **M3 武器闭环（约 1 周）**：舱外机械臂、步枪软锁定、光剑局部速度判定。用假人靶机测试远近切换。
 - **M4 戴头显调校（约 1 周）**：在实机上测晕动、按键与舒适度。调校第八节参数。
 - **M5 AI 与 HUD**：锁定框、敌机环绕与慢速弹幕。VR 中的 UI 按第六节规则放置。
+- **M6 视角与辅助瞄准改造（待排期，按序执行）**：
+  1. 资源目录整理（单独进行，见 7.6）。
+  2. 视角参考与座椅偏航：`SeatEyeRef` 与 HUD_Sphere 对齐球心；`XROrigin3D` 跟随 `SeatEyeRef`；新增 `SeatYaw`；`ArmRig` 移到机体坐标并接入座椅偏航换算。验证：更新 `target_tracker_test`、`hud_sphere_scene_test`、`arm_*` 测试路径并通过；戴头显确认锁定框与敌机重合。
+  3. 准星绝对牵引与视角上限：`cockpit/aim_settings.gd` 的 `turn_input` 与 `flight_input.gd` 的 `_update_right_aim` 改为位置控制。验证：更新 `right_hand_aim_test`；数值测试覆盖死区外收敛到边界、150° 上限。
+  4. 滚转惯性与双击回正：Roll 分支改用 `τ_roll_coast`，新增回正状态。验证：数值测试覆盖惯性衰减与回正收敛。
+  5. 持枪吸附、切换与近战突击：`target_tracker.gd`、`flight_body.gd` 的 `_assist()`、`beam_saber.gd`。验证：`target_tracker_test` 增加切换 0.5 s 与完成态断言；突击停止条件的数值测试。
+  6. 颜色与箭头闪烁：`hud_target_marker.gd`、`hud_sphere.gd`、`lock_transition.gd` 及箭头尺寸参数。
+  7. 命中特效、光束加长、敌机尾迹、座舱撞击粒子：`beam_bolt.gd`、`beam_rifle.gd`、`enemy_unit.gd`、`ImpactFX`。
+  8. 面破坏原型（方案 B）：需要 Blender 预切分资源，由用户提供或授权。
+  验证原则：数值与接线用 headless 测试；手感、晕动与视角对齐需戴头显确认（3.3）。
+- **M7 v9 功能（待排期，按序执行）**：
+  1. 视差校准、手臂阻尼与枪口一致（7.1 第 6 条、11.2）。
+  2. 左摇杆与键盘双击映射、巡航退出（3.2、4.1）。
+  3. 光剑部件分离与躯干切割，含模型拆分（5.2、5.5）。
+  4. 三条 FOV 曲线与闪避尘埃（第六节）。
+  验证：数值与接线用 headless 测试；视差、阻尼手感与分离效果需戴头显确认。
+- **M8 第一轮九项实施状态（v10 核查）**：
+  1. 视差与眼位：眼位对齐已完成（SeatEyeRef 与 HUD_Sphere 位于 (0.0775, 0, −1.0269)，XROrigin 跟随，锁定框起点即 HUD 球心）。未完成：视角 150° 座椅偏航（`SeatYaw` 未实现）；`ArmRig` 仍挂在 SeatEyeRef 下，需先改为机体坐标（Q-V8-12）。锁定框与敌机偏移的最终确认需戴头显。
+  2. 颜色：未完成。`Combat.GreenPath` 仍用于 `hud_sphere.gd`、`hud_target_marker.gd` 共 8 处。
+  3. 绝对牵引：未完成。`flight_input.gd` 第 298 行仍调用 `aim_settings.turn_input` 的速率映射。
+  4. 持枪辅助与近战突击：未完成。吸附、切换、脱离、突击均未实现；`flight_body.gd` 的 `_assist()` 仍是按住辅助。
+  5. 滚转回正与惯性：未完成。松离合仍由 `braking` 分支刹停。
+  6. 光束命中爆炸面：未完成。
+  7. 粒子：未完成。`beam_bolt.gd` 的 `length` 仍为 16 m；无敌机尾迹；无座舱撞击粒子。
+  8. 部件分离与躯干切割：已完成（v9）。`cockpit/enemy_part.gd`、`weapons/saber/torso_cut.gd`、`weapons/saber/sever_fx.gd`；`Model/Dom/dom.glb` 已按骨骼拆分，原文件备份于 `Model/Dom/dom.glb.2026-12-17.bak`。
+  9. 资源整理：未完成。根目录仍为原结构，映射见 7.6。
+  待你确认：闪避 `k_burst`（4.3，推荐 4）；资源整理前是否先提交当前改动作为检查点；`cockpit/hud_dashboard.tscn` 的删除。
 
 ---
 
@@ -464,6 +656,14 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 | 手臂 IK 与限位的手感 | 极端姿态下画面中的手与手柄位置不一致 | 判定用手柄 Pose，限位只影响显示。M2.5 实测是否令人不适 |
 | 手臂网格复杂度 | `arm` 网格含 124 个蒙皮骨骼、约 1.27 万顶点，一体机上两条手臂可能超预算 | M2.5 在一体机上测帧率，必要时做 LOD 或精简骨骼 |
 | 一体机性能不足 | Quest / Pico 帧率掉到 72 Hz 以下 | 原型期即在一体机上测帧率，控制粒子与 Glow |
+| 视角偏航超限带动座椅 | 非主动转动，易晕动 | 一阶滞后加角速度限幅（`τ_seat`、`ω_seat_max`）；在头显中测试舒适度 |
+| 取消头部平移视差 | 身体前倾无法改变视线原点，近景深度感减弱 | 保留座舱美术层的微小视差（`xr_parallax_m`） |
+| 滚转惯性过强 | 翻滚后不易回正 | 双击回正；左 Grip 按下即取消回正 |
+| 运行时切割开销与封口 | 帧耗时、穿模、缝隙 | 先做方案 B 预切分；方案 A 限制单次切割部件数 |
+| 资源移动破坏引用 | 场景或脚本加载失败 | 用 Godot 编辑器移动，之后全局检查 `res://` 字符串 |
+| 手臂阻尼导致枪口滞后（v9） | 枪口与准星不同步 | 枪管朝向不加阻尼，只对手臂显示加阻尼 |
+| 部件分离后碰撞体与模型不同步（v9） | 命中判定与画面不一致 | 碰撞体绑定到骨骼，分离时同步转移 |
+| 模型拆分破坏蒙皮（v9） | 拆分后姿态错位 | 拆分前备份，拆分后逐骨骼对比绑定权重与姿态 |
 
 以下内容本文档未验证，需在实际工程中确认：Godot 4.7 与插件版本的具体兼容性、Mobile 渲染器下 MSAA 在各头显上的实际效果、所列参数的合理范围。
 
@@ -488,6 +688,8 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 3. **姿态目标**：手腕朝向 = 手柄朝向，经 11.3 的前臂扭转与腕部限位后再应用。
 4. **肘部极向量**：由 `left_elbow_pole` 定义座舱局部左肘方向（默认 (−0.4, −1, 0)），右侧镜像 X，初始为向下偏外。手臂回缩时，肘部沿极向量方向弯曲外凸，不出现翻转。
 5. **IK 实现**：优先使用 Godot 内置的两骨 IK 修改器（`SkeletonModifier3D` 体系）。具体类名与参数需在 Godot 4.7 中核对，列入待验证。若内置节点无法满足限位，则自行实现两骨解析 IK，并在解算后做限位修正。
+6. **阻尼（v9）**：位置目标与姿态目标进入 IK 前经二阶临界阻尼跟随，时间常数 `τ_hand` = 0.15 s（暂定；目标是不要太跟手）。阻尼只作用于显示的手臂，判定仍用手柄 Pose（11.4），光剑挥砍速度与瞄准方向不受影响。
+7. **枪口一致（v9）**：枪管朝向必须等于瞄准射线方向（误差小于 0.5°），枪管朝向不加阻尼。弹道起点取枪口，终点取准星射线上 `aim_distance` 处。后座只作用于手臂与枪口的显示，不改变弹道方向。推测原因（待实现核对）：枪管由手腕朝向推出（`_rifle_command`、`_solve_rifle`），且 IK 对齐权重小于 1，导致枪管与弹道不一致。
 
 ### 11.3 关节与限位（初始值，待调）
 
@@ -624,6 +826,7 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 | D-26 | SpaceDust 节点名（7.2 写 `SpaceDustGPUParticles`） | `debug_flight.tscn` 第 188 行节点名为 `SpaceDust` | 【已证实】命名不一致（低优先） |
 | D-27 | 3.3 键鼠表中闪避为 WASD 与 Alt | `debug_flight_input.gd` 第 19、58 行实际使用 Shift + 方向键做冲刺闪避，`debug_dodge` 动作的绑定未核对 | 【待核对】 |
 
+
 ### 14.3 待确认项
 
 | 编号 | 问题 | 当前处理 |
@@ -656,6 +859,26 @@ MechaPlayer (RigidBody3D)  [gravity_scale = 0, can_sleep = false]
 - 只修改 `docs/VR策划案.md`。没有修改代码、资源、配置或测试，没有提交。
 - 保留用户已有的 v4 修改（例如第三节的飞控加速反馈、第六节的空间尘埃与舒适遮罩段落），本次未改动这些内容。
 - 验证命令与结果见子对话的回复。
+
+---
+
+## 十五、 v8 工程现状核查（依据）
+
+### 15.1 工程现状（静态核查）
+
+- **未提交改动**：`debug_flight/debug_flight.tscn` 已改为实例化 `cockpit/mecha_player.tscn`，机体子树移出；`cockpit/mecha_player.tscn` 为未跟踪新文件；`cockpit/README.md` 仅测试命令缩进不同。本方案以工作区内容为准。
+- **【已证实】球心与眼位错位**：HEAD 的 `debug_flight.tscn` 中，`HUD_Sphere` 位于 (0.0775, 0, −1.0269)，`SeatEyeRef` 位于 (0.0544, −0.0112, −0.9247)，`XRCamera3D` 位于 (0.0776, 0.0950, −1.0231)，眼位距球心约 9.5 cm。工作区 `mecha_player.tscn` 中两者均为单位变换，球心位于机体原点，眼位在前方约 1.02 m。`eye_reference.gd` 每帧把 SeatEyeRef 移到相机位置，因此 SeatEyeRef 跟随头部，而球心不动。这与“锁定框偏移”的描述一致。【待确认】需戴头显或在运行中测量偏移量。
+- **【2026-12-16 核验】校准未落盘**：`cockpit/mecha_player.tscn`（修改时间 17:14）中 `SeatEyeRef`、`HUD_Sphere`、`XROrigin3D`、`XRCamera3D` 均无 transform 覆盖；`debug_flight/debug_flight.tscn` 也没有对 MechaPlayer 子节点的覆盖。用户报告的视差校准不在磁盘文件中，需保存场景后复核。
+- **【已证实】起点不统一**：`target_tracker.gd` 第 111 行 `hud.to_local(pos)` 与 `hud_sphere.gd` 的 `_place` 以球心为起点；`flight_input.gd` 的 `direction_from_hand` 以校准姿态为基准。三者没有统一到眼位。
+- **【已证实】准星牵引为速率映射**：`cockpit/aim_settings.gd` 的 `turn_input` 按越界幅度给角速度，松手后不回位（3.2 与 4.2 旧规则）。与 4.4 的绝对关系不同。
+- **【已证实】滚转被刹停**：`debug_flight/flight_body.gd` 第 180 行，松离合时 Roll 进入 `braking`，使用 `tau_brake`（0.1 s）与 `alpha_max_brake`（14 rad/s²）。这是“滚转惯性弱”的直接原因。
+- **【已证实】吸附未实现**（D-24）：代码中没有吸附，`lock_fov` 只在文档中。
+- **【已证实】颜色来源**：`Combat.GreenPath` 用于 `hud_target_marker.gd` 的雷达框、锁定框与箭头，`hud_sphere.gd` 的双 V，以及 `hud_sphere.gd` 对 `lock_transition` 精灵设置的 modulate。
+- **【已证实】光束弹**：`weapons/beam/beam_bolt.gd` 第 11 行 `length = 16.0`，`beam_rifle.gd` 不覆盖。
+- **【已证实】近战辅助**：`weapons/saber/beam_saber.gd` 第 108 至 116 行在按住 Grip 与扳机时突进；`debug_flight/flight_body.gd` 的 `_assist()` 以 `ASSIST_STOP_DISTANCE = 7.5` 停止。
+- **【已证实】缺失项**：无命中特效、无敌机尾迹、无网格切割代码。`beam_bolt.gd` 命中时只调用 `receive_hit`。
+- **【已证实】视频参考**：用户附件 `12月13日(1)-1.mp4`（97 帧，30 fps，约 3.2 s，1914×1080）抽帧显示，粉紫色短虚线粒子斜向划过座舱玻璃，撞击点为粉白放射火花。
+- **【已证实】资源路径**：非 addons 的 `.gd` 中有 89 行 `res://` 字符串（约 42 个文件）；`.tscn` 13 个、`.tres` 6 个文件含 `res://` 引用。
 
 ---
 

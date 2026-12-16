@@ -11,7 +11,7 @@ func _run() -> void:
 	scene.get_node("MechaPlayer").flight_input.inject_actions({})
 	scene.get_node("MechaPlayer/XROrigin3D").try_initialize_openxr = false
 	root.add_child(scene)
-	var rig = scene.get_node("MechaPlayer/CockpitInterior/SeatEyeRef/HUD_Sphere/ArmRig")
+	var rig = scene.get_node("MechaPlayer/CockpitInterior/SeatEyeRef/ArmRig")
 	var camera: XRCamera3D = scene.get_node("MechaPlayer/XROrigin3D/XRCamera3D")
 	camera.make_current()
 	print("VISIBILITY bare_mesh_center=", rig.arm_mesh.mesh.get_aabb().get_center(), " behind_origin_camera=", camera.is_position_behind(rig.arm_mesh.mesh.get_aabb().get_center()))

@@ -1,28 +1,13 @@
-[gd_scene format=3 uid="uid://dj8l334iuo232"]
+[gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://mvi70wipvd7k" path="res://debug_flight/flight_body.gd" id="1_body"]
-[ext_resource type="Script" uid="uid://dw87t03xsrwtt" path="res://debug_flight/debug_flight_input.gd" id="2_input"]
-[ext_resource type="Script" uid="uid://dlw0oxfo5kd7m" path="res://debug_flight/flight_hud.gd" id="3_hud"]
-[ext_resource type="PackedScene" uid="uid://k8w2a2cuk1gv" path="res://arm_rig/arm_rig.tscn" id="4_arms"]
-[ext_resource type="Script" uid="uid://cr5tdyk7j4fnl" path="res://arm_rig/xr_arm_adapter.gd" id="5_xr"]
-[ext_resource type="Script" uid="uid://bpw67c21nn1dv" path="res://debug_flight/input_debug_print.gd" id="6_debugprint"]
-[ext_resource type="Script" uid="uid://d1fn503pfdy6r" path="res://cockpit/eye_reference.gd" id="10_eyeref"]
-[ext_resource type="Script" uid="uid://c6yp5cdgkfcsw" path="res://weapons/beam/beam_rifle.gd" id="11_rifle"]
-[ext_resource type="Script" uid="uid://cg5rqyd0hlk0v" path="res://debug_flight/motion_states.gd" id="12_motion"]
-[ext_resource type="PackedScene" uid="uid://h678nbc651of" path="res://XiGundam_HUD_Meshes/HUD_Sphere.tscn" id="13_juxe8"]
-[ext_resource type="Script" uid="uid://dnvyea6exwhb8" path="res://weapons/saber/beam_saber.gd" id="13_saber"]
-[ext_resource type="PackedScene" uid="uid://bgkbgr1ibq4d3" path="res://weapons/saber/saber_model.tscn" id="14_saber_model"]
-[ext_resource type="PackedScene" uid="uid://bl66i8cpqe1im" path="res://Model/Space Station/SapaceStation.tscn" id="17_juxe8"]
-[ext_resource type="Script" uid="uid://cjg18mwjkv311" path="res://debug_flight/flight_feedback.gd" id="18_feedback"]
-[ext_resource type="Shader" uid="uid://ct5yudau6sq5q" path="res://debug_flight/space_dust.gdshader" id="19_dust"]
-[ext_resource type="Shader" uid="uid://dqgx4cxj4iu0e" path="res://debug_flight/dust_streak.gdshader" id="20_streak"]
-[ext_resource type="Shader" uid="uid://chscm3h82y0ng" path="res://debug_flight/comfort_vignette.gdshader" id="21_comfort"]
-
-[ext_resource type="Script" path="res://cockpit/target_tracker.gd" id="tracker"]
-[ext_resource type="Script" path="res://debug_flight/shield.gd" id="guard"]
+[ext_resource type="Script" path="res://debug_flight/flight_body.gd" id="1_body"]
+[ext_resource type="Script" path="res://debug_flight/flight_hud.gd" id="3_hud"]
+[ext_resource type="Script" path="res://debug_flight/input_debug_print.gd" id="6_debugprint"]
+[ext_resource type="PackedScene" path="res://Model/Space Station/SapaceStation.tscn" id="17_juxe8"]
+[ext_resource type="PackedScene" path="res://cockpit/enemy_ms.tscn" id="dom"]
 [ext_resource type="Script" path="res://cockpit/enemy_unit.gd" id="enemy"]
 [ext_resource type="Script" path="res://cockpit/heat_source.gd" id="heat"]
-[ext_resource type="PackedScene" path="res://cockpit/enemy_ms.tscn" id="dom"]
+[ext_resource type="PackedScene" path="res://cockpit/mecha_player.tscn" id="mecha_player"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -70,39 +55,6 @@ albedo_color = Color(1, 0.48, 0.12, 1)
 material = SubResource("Material_orange")
 size = Vector3(3, 5, 3)
 
-[sub_resource type="BoxShape3D" id="Shape_guard"]
-size = Vector3(4, 2.4, 0.2)
-
-[sub_resource type="BoxShape3D" id="Shape_body"]
-size = Vector3(2, 2, 2.0273438)
-
-[sub_resource type="ShaderMaterial" id="DustProcess"]
-resource_local_to_scene = true
-shader = ExtResource("19_dust")
-shader_parameter/offset_m = Vector3(0, 0, 0)
-shader_parameter/streak = Vector3(0, 0, 0)
-shader_parameter/brightness = 0.0
-
-[sub_resource type="ShaderMaterial" id="DustDraw"]
-render_priority = -100
-shader = ExtResource("20_streak")
-
-[sub_resource type="QuadMesh" id="DustQuad"]
-material = SubResource("DustDraw")
-
-[sub_resource type="ShaderMaterial" id="ComfortMask"]
-resource_local_to_scene = true
-render_priority = 127
-shader = ExtResource("21_comfort")
-shader_parameter/strength = 0.0
-shader_parameter/clear_radius = 0.7002
-
-[sub_resource type="CylinderMesh" id="ComfortRing"]
-radial_segments = 48
-rings = 0
-cap_top = false
-cap_bottom = false
-
 [sub_resource type="StyleBoxFlat" id="Style_hud"]
 content_margin_left = 12.0
 content_margin_top = 10.0
@@ -147,7 +99,7 @@ mesh = SubResource("Mesh_beacon")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24, -4, -90)
 mesh = SubResource("Mesh_beacon")
 
-[node name="MechaPlayer" type="RigidBody3D" parent="." unique_id=1067742852 node_paths=PackedStringArray("flight_input")]
+[node name="MechaPlayer" type="RigidBody3D" parent="." unique_id=1067742852 node_paths=PackedStringArray("flight_input") instance=ExtResource("mecha_player")]
 physics_interpolation_mode = 1
 mass = 1000.0
 gravity_scale = 0.0
@@ -158,145 +110,9 @@ script = ExtResource("1_body")
 flight_input = NodePath("FlightControlSystem")
 energy_limit_enabled = false
 
-[node name="ShieldCollider" type="Area3D" parent="MechaPlayer"]
-position = Vector3(0, -0.45, -2.4)
-collision_layer = 0
-collision_mask = 0
-monitoring = false
-script = ExtResource("guard")
-
-[node name="Shape" type="CollisionShape3D" parent="MechaPlayer/ShieldCollider"]
-shape = SubResource("Shape_guard")
-
-[node name="MechaCollisionShape" type="CollisionShape3D" parent="MechaPlayer" unique_id=214103044]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.9863281)
-shape = SubResource("Shape_body")
-
-[node name="FlightControlSystem" type="Node" parent="MechaPlayer" unique_id=1956429018 node_paths=PackedStringArray("left_controller", "right_controller")]
-script = ExtResource("2_input")
-left_controller = NodePath("../XROrigin3D/LeftHand")
-right_controller = NodePath("../XROrigin3D/RightHand")
-
-[node name="MotionStates" type="Node" parent="MechaPlayer/FlightControlSystem" unique_id=1626000254 node_paths=PackedStringArray("flight_input")]
-script = ExtResource("12_motion")
-flight_input = NodePath("..")
-
-[node name="TargetTracker" type="Node3D" parent="MechaPlayer"]
-script = ExtResource("tracker")
-
-[node name="RadarArea" type="Area3D" parent="MechaPlayer/TargetTracker"]
-collision_layer = 0
-collision_mask = 1073741824
-monitorable = false
-
-[node name="CockpitInterior" type="Node3D" parent="MechaPlayer" unique_id=753487300]
-
-[node name="SeatEyeRef" type="Marker3D" parent="MechaPlayer/CockpitInterior" unique_id=1271381606 node_paths=PackedStringArray("xr_camera")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.054443598, -0.011231989, -0.9247274)
-script = ExtResource("10_eyeref")
-xr_camera = NodePath("../../XROrigin3D/XRCamera3D")
-
-[node name="ArmRig" parent="MechaPlayer/CockpitInterior/SeatEyeRef" unique_id=1434880318 instance=ExtResource("4_arms")]
-arm_length_m = 2.0
-left_shoulder = Vector3(-2, -1, 0)
-right_shoulder = Vector3(2, -1, 0)
-rest_wrist_ratio = Vector3(0.08, -0.3, -0.65)
-twist_neutral_degrees = -66.069
-hand_roll_degrees = -13.09899999999999
-rest_hand_degrees = Vector3(8.33, 0, 0)
-elbow_min_degrees = 25.0
-elbow_max_degrees = 110.0
-shoulder_cone_degrees = 75.391
-wrist_pitch_degrees = 89.0
-wrist_yaw_degrees = 89.0
-reach_min_ratio = 0.2
-weapon_first = true
-rifle_min_cutoff = 1.0
-saber_min_cutoff = 1.6
-
-[node name="SpaceDust" type="GPUParticles3D" parent="MechaPlayer/CockpitInterior" unique_id=648482769]
-visible = false
-cast_shadow = 0
-emitting = false
-amount = 768
-explosiveness = 1.0
-fixed_fps = 0
-visibility_aabb = AABB(-37, -37, -37, 74, 74, 74)
-local_coords = true
-process_material = SubResource("DustProcess")
-draw_pass_1 = SubResource("DustQuad")
-
-[node name="HUD_Sphere" parent="MechaPlayer/CockpitInterior" unique_id=1283144052 node_paths=PackedStringArray("body", "flight_input", "tracker") instance=ExtResource("13_juxe8")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07749957, 0, -1.0268922)
-body = NodePath("../..")
-flight_input = NodePath("../../FlightControlSystem")
-tracker = NodePath("../../TargetTracker")
-
-[node name="CockpitLight" type="OmniLight3D" parent="MechaPlayer/CockpitInterior/HUD_Sphere" unique_id=1086728001]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.735325e-06, -0.0017385781, -3.5762787e-06)
-light_energy = 1.12
-light_specular = 0.35
-omni_range = 9.336736
-omni_attenuation = 0.65
-
-[node name="BeamRifle" type="Node3D" parent="MechaPlayer" unique_id=1927778369 node_paths=PackedStringArray("flight_input", "sight", "own_body", "arm_controller")]
-script = ExtResource("11_rifle")
-pool_size = 7
-flight_input = NodePath("../FlightControlSystem")
-sight = NodePath("../CockpitInterior/HUD_Sphere")
-own_body = NodePath("..")
-arm_controller = NodePath("../CockpitInterior/SeatEyeRef/ArmRig")
-
-[node name="BeamSaber" type="Node3D" parent="MechaPlayer" unique_id=1155893998 node_paths=PackedStringArray("arm_controller", "motion_states")]
-process_priority = 110
-transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 1.7549069, -0.9050042, -2.8905632)
-script = ExtResource("13_saber")
-arm_controller = NodePath("../CockpitInterior/SeatEyeRef/ArmRig")
-motion_states = NodePath("../FlightControlSystem/MotionStates")
-
-[node name="ModelMount" parent="MechaPlayer/BeamSaber" unique_id=1431778953 instance=ExtResource("14_saber_model")]
-transform = Transform3D(0.48850664, -0.2318314, -0.8411986, 0.16302547, 0.97133225, -0.17302248, 0.85719573, -0.05261421, 0.5122964, -0.004615128, -0.1946123, 0.3913771)
-
-[node name="XROrigin3D" type="XROrigin3D" parent="MechaPlayer" unique_id=1065096431 node_paths=PackedStringArray("flight_input", "arm_controller", "xr_camera", "left_controller", "right_controller")]
-current = true
-script = ExtResource("5_xr")
-flight_input = NodePath("../FlightControlSystem")
-arm_controller = NodePath("../CockpitInterior/SeatEyeRef/ArmRig")
-xr_camera = NodePath("XRCamera3D")
-left_controller = NodePath("LeftHand")
-right_controller = NodePath("RightHand")
-
-[node name="XRCamera3D" type="XRCamera3D" parent="MechaPlayer/XROrigin3D" unique_id=1563855283]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07761915, 0.09501127, -1.023053)
-near = 0.02
-
-[node name="ComfortVignette" type="MeshInstance3D" parent="MechaPlayer/XROrigin3D/XRCamera3D" unique_id=655415489]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)
-visible = false
-material_override = SubResource("ComfortMask")
-cast_shadow = 0
-ignore_occlusion_culling = true
-mesh = SubResource("ComfortRing")
-
-[node name="LeftHand" type="XRController3D" parent="MechaPlayer/XROrigin3D" unique_id=1167258805]
-tracker = &"left_hand"
-pose = &"grip"
-
-[node name="RightHand" type="XRController3D" parent="MechaPlayer/XROrigin3D" unique_id=1713393232]
-tracker = &"right_hand"
-pose = &"grip"
-
-[node name="FlightFeedback" type="Node" parent="MechaPlayer" unique_id=961755617 node_paths=PackedStringArray("body", "camera", "cockpit_art", "dust", "vignette")]
-process_priority = -10
-script = ExtResource("18_feedback")
-body = NodePath("..")
-camera = NodePath("../XROrigin3D/XRCamera3D")
-cockpit_art = NodePath("../CockpitInterior/HUD_Sphere")
-dust = NodePath("../CockpitInterior/SpaceDust")
-vignette = NodePath("../XROrigin3D/XRCamera3D/ComfortVignette")
-
-[node name="EnemyMS" parent="." node_paths=PackedStringArray("target") instance=ExtResource("dom")]
-position = Vector3(0, 0, -150)
+[node name="EnemyMS" type="Area3D" parent="." unique_id=1420496898 node_paths=PackedStringArray("target") instance=ExtResource("dom")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -150)
+script = ExtResource("enemy")
 target = NodePath("../MechaPlayer")
 
 [node name="HudTestTargets" type="Node3D" parent="." unique_id=645017195]
@@ -306,43 +122,43 @@ visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40, 10, -200)
 mesh = SubResource("Mesh_beacon")
 
+[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Front" unique_id=1906807619]
+script = ExtResource("enemy")
+
 [node name="TestTarget_Locked" type="MeshInstance3D" parent="HudTestTargets" unique_id=460058406]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -150)
 mesh = SubResource("Mesh_beacon")
+
+[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Locked" unique_id=1713910078]
+script = ExtResource("enemy")
 
 [node name="TestTarget_Side" type="MeshInstance3D" parent="HudTestTargets" unique_id=818046410]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -150, 20, -120)
 mesh = SubResource("Mesh_beacon")
 
+[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Side" unique_id=1068862647]
+script = ExtResource("enemy")
+
 [node name="TestTarget_Behind" type="MeshInstance3D" parent="HudTestTargets" unique_id=1112749251]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -5, 160)
 mesh = SubResource("Mesh_beacon")
+
+[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Behind" unique_id=1759374277]
+script = ExtResource("enemy")
 
 [node name="TestTarget_Far" type="MeshInstance3D" parent="HudTestTargets" unique_id=671814108]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1500)
 mesh = SubResource("Mesh_beacon")
 
-[node name="TestMissile" type="MeshInstance3D" parent="HudTestTargets"]
-position = Vector3(-20, 4, -120)
+[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Far" unique_id=1761629274]
+script = ExtResource("enemy")
+
+[node name="TestMissile" type="MeshInstance3D" parent="HudTestTargets" unique_id=2136946760]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -20, 4, -120)
 mesh = SubResource("Mesh_beacon")
 
-[node name="HeatSource" type="Area3D" parent="HudTestTargets/TestMissile"]
+[node name="HeatSource" type="Area3D" parent="HudTestTargets/TestMissile" unique_id=1652358872]
 script = ExtResource("heat")
-
-[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Front"]
-script = ExtResource("enemy")
-
-[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Locked"]
-script = ExtResource("enemy")
-
-[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Side"]
-script = ExtResource("enemy")
-
-[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Behind"]
-script = ExtResource("enemy")
-
-[node name="EnemyUnit" type="Area3D" parent="HudTestTargets/TestTarget_Far"]
-script = ExtResource("enemy")
 
 [node name="InputDebugPrint" type="Node" parent="." unique_id=2026120201 node_paths=PackedStringArray("flight_input", "left_controller", "right_controller", "overlay_anchor")]
 script = ExtResource("6_debugprint")
@@ -358,11 +174,11 @@ offset_left = 16.0
 offset_top = 16.0
 offset_right = 900.0
 offset_bottom = 205.0
-theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
-theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("Style_hud")
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.65, 0.93, 1, 1)
 script = ExtResource("3_hud")
 body = NodePath("../../MechaPlayer")
 
-[node name="SapaceStation" parent="." unique_id=1078653482 instance=ExtResource("17_juxe8")]
+[node name="SapaceStation" type="Node3D" parent="." unique_id=1078653482 instance=ExtResource("17_juxe8")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1751.2498, 2158.7368, -16.713953)

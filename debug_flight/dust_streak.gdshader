@@ -8,7 +8,7 @@ void vertex() {
 	vec2 drift = motion.xy - center.xy * motion.z / min(center.z, -0.1);
 	float len = length(drift);
 	vec2 axis = len > 0.0001 ? drift / len : vec2(1.0, 0.0);
-	vec2 xy = axis * (VERTEX.x * (0.045 + min(len, 0.65)))
+	vec2 xy = axis * (VERTEX.x * (0.045 + min(len, 0.65 * INSTANCE_CUSTOM.w)))
 	        + vec2(-axis.y, axis.x) * VERTEX.y * 0.045;
 	POSITION = PROJECTION_MATRIX * vec4(center + vec3(xy, 0.0), 1.0);
 }

@@ -36,9 +36,51 @@ func add_clip(player: AnimationPlayer, bone: StringName, rotation: Quaternion) -
 func _run() -> void:
 	var scene = load("res://debug_flight/debug_flight.tscn").instantiate()
 	root.add_child(scene)
-	var rig: ArmController = scene.get_node("MechaPlayer/CockpitInterior/SeatEyeRef/HUD_Sphere/ArmRig")
+	var rig: ArmController = scene.get_node("MechaPlayer/CockpitInterior/SeatEyeRef/ArmRig")
 	var xr: Adapter = scene.get_node("MechaPlayer/XROrigin3D")
 	var input = scene.get_node("MechaPlayer/FlightControlSystem")
+	var eye = scene.get_node("MechaPlayer/CockpitInterior/SeatEyeRef")
+	var hud = scene.get_node("MechaPlayer/CockpitInterior/HUD_Sphere")
+	var camera := xr.xr_camera
+	var seat := Vector3(0.0775, 0, -1.0269)
+	check(eye.position.is_equal_approx(seat) and hud.position.is_equal_approx(seat) and rig.global_position.is_equal_approx(eye.global_position), "seat, rig and HUD share authored centre")
+	check(camera.position == Vector3.ZERO and camera.global_position.is_equal_approx(eye.global_position), "camera starts centred")
+	camera.transform = Transform3D(Basis(Vector3.UP, 0.4), Vector3(0.1, 0.2, -0.3))
+	for i in 12:
+		var frame_pose := Transform3D(Basis(Vector3.RIGHT, i * 0.1), Vector3(i, 0, -i))
+		eye.align_eye(frame_pose)
+		check(camera.global_position.distance_to(frame_pose.origin) < 0.00001 and camera.global_basis.is_equal_approx(frame_pose.basis * camera.basis), "interpolated seat removes translation only")
+	camera.transform = Transform3D.IDENTITY
+	eye.align_eye(eye.global_transform)
+	var follower := ArmController.WristFollower.new()
+	follower.step(Transform3D.IDENTITY, 0.0, rig.tau_hand)
+	var response := follower.step(Transform3D(Basis(Vector3.UP, 1.0), Vector3.RIGHT), rig.tau_hand, rig.tau_hand)
+	var expected_step := 1.0 - 2.0 / exp(1.0)
+	check(absf(response.origin.x - expected_step) < 0.00001 and absf(response.basis.get_euler().y - expected_step) < 0.00001, "critical wrist step at one time constant")
+	rig.track_targets(rig.get_rest_target(true), rig.get_rest_target(false))
+	rig.evaluate_pose(0.01)
+	rig.rifle_forearm_align_weight = 0.2
+	var max_error := 0.0
+	var initial_barrel := Basis.IDENTITY
+	for aim in [Vector3.FORWARD, Vector3(1, 0.5, -1), Vector3(-1, -1, -1), Vector3.FORWARD]:
+		input.aim_direction = aim.normalized()
+		rig.evaluate_pose(0.001)
+		var axis := rig.skeleton.global_basis * -rig.skeleton.get_bone_global_pose(rig.skeleton.find_bone("weaponR")).basis.y
+		var barrel_pose := rig.skeleton.get_bone_global_pose(rig.skeleton.find_bone("weaponR")).basis
+		if aim == Vector3.FORWARD:
+			if initial_barrel != Basis.IDENTITY:
+				check(initial_barrel.is_equal_approx(barrel_pose), "closed aim path retains barrel roll")
+			initial_barrel = barrel_pose
+		max_error = maxf(max_error, rad_to_deg(axis.angle_to(hud.global_basis * input.aim_direction)))
+	check(max_error < 0.5, "weapon bone follows immediate sight ray")
+	print("BARREL max_error_deg=", max_error)
+	var unrecoiled := rig.shot_origin()
+	rig.trigger_recoil(false, Vector3.FORWARD)
+	rig.evaluate_pose(0.0)
+	check(unrecoiled.distance_to(rig.shot_origin()) < 0.0001 and unrecoiled.distance_to(rig.get_muzzle_position()) > 0.01, "visual recoil cannot move ballistic origin")
+	rig.evaluate_pose(1.0)
+	rig.rifle_forearm_align_weight = 1.0
+	rig.reset_to_rest()
 	rig.set_process(false)
 	xr.set_process(false)
 	input.inject_actions({})
@@ -193,6 +235,7 @@ func _run() -> void:
 	xr.sample_calibration(down, right_ref, true, false, 0.01, frame)
 	var expected_delta := frame.basis * Vector3(0, -0.08, 0) * rig.arm_length_m / xr.pilot_arm_length_m
 	check((rig.raw_left_pose.origin - xr._rig_reference[0].origin).is_equal_approx(expected_delta), "calibrated Y displacement uses arm-length ratio without translation contamination")
+	rig.evaluate_pose(0.15)
 	check(rig.get_hand_pose(true).origin.y < initial_left.origin.y - 0.05 and connected(rig), "calibrated downward movement lowers connected arm")
 	var saved: Transform3D = xr._pilot_reference[0]
 	xr.sample_calibration(left_ref, right_ref, false, true, 0.1, frame)

@@ -163,6 +163,7 @@ extends Node3D
 	set(value):
 		soft_limit_fraction = value
 		_queue_editor_refresh()
+@export_range(0.0, 1.0, 0.01) var tau_hand := 0.15
 @export_group("武器优先")
 ## 开启后右手目标先作用于武器，再倒推手腕与手臂；关闭时保持手柄直接驱动手腕。
 @export var weapon_first: bool = false
@@ -522,15 +523,65 @@ func _find_skeleton(node: Node) -> Skeleton3D:
 	return null
 
 
-func set_targets(left: Transform3D, right: Transform3D) -> void:
+class WristFollower:
+	var pose: Transform3D
+	var velocity := Vector3.ZERO
+	var spin := Vector3.ZERO
+	var initialized := false
+
+	func step(target: Transform3D, dt: float, tau: float) -> Transform3D:
+		if not initialized or tau <= 0.0:
+			initialized = true
+			pose = target
+			velocity = Vector3.ZERO
+			spin = Vector3.ZERO
+			return pose
+		if dt <= 0.0:
+			return pose
+		# 位置与最短弧旋转向量共用临界阻尼解析解。
+		var decay := exp(-dt / tau)
+		var error := pose.origin - target.origin
+		var slope := velocity + error / tau
+		pose.origin = target.origin + (error + slope * dt) * decay
+		velocity = (velocity - slope * dt / tau) * decay
+		var rotation := (pose.basis * target.basis.inverse()).orthonormalized().get_rotation_quaternion()
+		if rotation.w < 0.0:
+			rotation = -rotation
+		var axis := Vector3(rotation.x, rotation.y, rotation.z)
+		error = axis.normalized() * (2.0 * atan2(axis.length(), rotation.w))
+		slope = spin + error / tau
+		error = (error + slope * dt) * decay
+		spin = (spin - slope * dt / tau) * decay
+		pose.basis = target.basis
+		if not error.is_zero_approx():
+			pose.basis = Basis(error.normalized(), error.length()) * pose.basis
+		return pose
+
+
+var _wrists := [WristFollower.new(), WristFollower.new()]
+var rifle_sight: Node3D
+var _visual_recoil := Vector3.ZERO
+
+
+## 实时输入只写原始目标，显示在 _process 中每帧推进一次。
+func track_targets(left: Transform3D, right: Transform3D) -> void:
 	raw_left_pose = left
 	raw_right_pose = right
 	has_targets = true
+
+
+## 编辑器与离散姿态采样需要立即求解。
+func set_targets(left: Transform3D, right: Transform3D) -> void:
+	track_targets(left, right)
+	for wrist in _wrists:
+		wrist.initialized = false
 	evaluate_pose(0.0)
 
 
 func reset_to_rest() -> void:
 	has_targets = false
+	for wrist in _wrists:
+		wrist.initialized = false
 	_rifle_driver.reset()
 	_saber_driver.reset()
 	evaluate_pose(0.0)
@@ -559,13 +610,31 @@ func get_rest_target(left: bool) -> Transform3D:
 	return _rest_target(0 if left else 1)
 
 
-## 单骨局部姿态，含 rest；不是世界变换或相对 rest 的增量。
 ## 枪口世界坐标；随右手 IK、后座与动画覆盖实时变化。
 func get_muzzle_position() -> Vector3:
 	if skeleton == null: return global_position
 	var bone := skeleton.find_bone(RIFLE_BONE)
 	if bone < 0: return global_position
 	return skeleton.global_transform * (skeleton.get_bone_global_pose(bone) * RIFLE_MUZZLE_BONE_LOCAL)
+
+
+## 只修正武器骨，手臂阻尼、肘部让位和动画均不能改变瞄准轴。
+func align_barrel() -> void:
+	if right_saber or not is_instance_valid(rifle_sight) or skeleton == null:
+		return
+	var bone := skeleton.find_bone(RIFLE_BONE)
+	var pose := skeleton.get_bone_global_pose(bone)
+	var aim: Vector3 = rifle_sight.global_basis * rifle_sight.current_aim_direction()
+	var local := (skeleton.global_basis.inverse() * aim).normalized()
+	if local.is_zero_approx():
+		return
+	pose.basis = Basis(Quaternion((-pose.basis.y).normalized(), local)) * pose.basis
+	_set_global_pose(bone, pose)
+
+
+func shot_origin() -> Vector3:
+	align_barrel()
+	return get_muzzle_position() - global_basis * _visual_recoil
 
 
 func get_bone_target(bone_name: StringName) -> Transform3D:
@@ -981,6 +1050,11 @@ func _process(delta: float) -> void:
 func evaluate_pose(delta: float) -> void:
 	if arms.is_empty(): return
 	_switch_remaining = maxf(0.0, _switch_remaining - maxf(delta, 0.0))
+	# 每帧从安装姿态重算，防止上一帧瞄准修正累积为枪身滚转。
+	if is_instance_valid(rifle_sight) and not right_saber:
+		var rifle := skeleton.find_bone(RIFLE_BONE)
+		if not _bone_owners.has(rifle):
+			skeleton.reset_bone_pose(rifle)
 	# Restore previously animated passive bones, so stopping a clip releases its mask.
 	for bone in _animation_bones:
 		if not _bone_owners.has(bone): skeleton.reset_bone_pose(bone)
@@ -991,7 +1065,7 @@ func evaluate_pose(delta: float) -> void:
 	_configure_arms()
 	_guard_weight = move_toward(_guard_weight, float(holding_shield), delta * 6.0)
 	if not _chain_owned(arms[0]):
-		var left := raw_left_pose if has_targets else _rest_target(0)
+		var left: Transform3D = _wrists[0].step(raw_left_pose, delta, tau_hand) if has_targets else _rest_target(0)
 		if _guard_weight > 0.0:
 			var guard := _rest_target(0)
 			guard.origin = left_shoulder + Vector3(0.50, -0.05, -0.50) * arm_length_m
@@ -1006,6 +1080,8 @@ func evaluate_pose(delta: float) -> void:
 	_apply_animation(get_node_or_null("GestureAnimation") as AnimationPlayer, gesture_weight, true, delta)
 	_apply_animation(get_node_or_null("ActionAnimation") as AnimationPlayer, action_weight, false, delta)
 	_apply_control_return(delta)
+	align_barrel()
+	_visual_recoil = Vector3.ZERO
 	var offsets: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 	for pulse in _recoil_pulses:
 		pulse.age += maxf(delta, 0.0)
@@ -1015,7 +1091,10 @@ func evaluate_pose(delta: float) -> void:
 	_recoil_pulses = _recoil_pulses.filter(func(p: Dictionary) -> bool: return p.age < p.duration)
 	for i in 2:
 		if not _chain_owned(arms[i]) and not offsets[i].is_zero_approx():
+			var before := get_hand_pose(i == 0).origin
 			_apply_recoil(arms[i], offsets[i].limit_length(recoil_distance_ratio * arm_length_m))
+			if i == 1:
+				_visual_recoil = get_hand_pose(false).origin - before
 
 
 func _solve_right(delta: float) -> void:
@@ -1023,31 +1102,32 @@ func _solve_right(delta: float) -> void:
 	if not has_targets:
 		_solve(arm, _rest_target(1))
 		return
+	var target: Transform3D = _wrists[1].step(raw_right_pose, delta, tau_hand)
 	if not weapon_first:
-		_solve(arm, raw_right_pose)
+		_solve(arm, target)
 		return
 	if right_saber != _last_right_saber:
 		_rifle_driver.reset()
 		_saber_driver.reset()
 		_last_right_saber = right_saber
 	if right_saber:
-		var saber := _saber_driver.step(_saber_command(), delta, saber_min_cutoff, saber_beta, saber_max_angular_speed_deg, saber_max_linear_speed)
+		var saber := _saber_driver.step(_saber_command(target), delta, saber_min_cutoff, saber_beta, saber_max_angular_speed_deg, saber_max_linear_speed)
 		_solve_weapon(arm, saber.basis, saber.origin, saber_forearm_align_weight)
 	else:
-		var weapon := _rifle_driver.step(_rifle_command(), delta, rifle_min_cutoff, rifle_beta, rifle_max_angular_speed_deg, rifle_max_linear_speed)
+		var weapon := _rifle_driver.step(_rifle_command(target), delta, rifle_min_cutoff, rifle_beta, rifle_max_angular_speed_deg, rifle_max_linear_speed)
 		_solve_rifle(arm, _rifle_hand_target(weapon))
 
 
 ## 光剑：手柄位移绕肩放大，旋转相对校准姿态放大；握把前倾让剑尖更容易前点。
-func _saber_command() -> Transform3D:
+func _saber_command(target: Transform3D) -> Transform3D:
 	var shoulder: Vector3 = arms[1].shoulder
 	var reference := _rest_target(1).basis.orthonormalized()
-	var delta_rotation := (reference.inverse() * raw_right_pose.basis.orthonormalized()).get_rotation_quaternion()
+	var delta_rotation := (reference.inverse() * target.basis.orthonormalized()).get_rotation_quaternion()
 	var basis := reference * Basis(Quaternion.IDENTITY.slerp(delta_rotation, saber_rotation_gain))
 	if not is_zero_approx(saber_pitch_offset_degrees):
 		# Post-multiplied in hand space: tilts the grip, not the wrist.
 		basis *= Basis(Vector3.RIGHT, deg_to_rad(saber_pitch_offset_degrees))
-	return Transform3D(basis, shoulder + (raw_right_pose.origin - shoulder) * saber_reach_gain)
+	return Transform3D(basis, shoulder + (target.origin - shoulder) * saber_reach_gain)
 
 
 ## 武装切换锁定中：射击、挥砍不可用；手部切换动画可读取剩余时间。
@@ -1060,10 +1140,10 @@ func weapon_switch_progress() -> float:
 
 
 ## 步枪：把手柄朝向映射为枪身朝向；校准姿态下枪身恰好保持默认朝向。
-func _rifle_command() -> Transform3D:
+func _rifle_command(target: Transform3D) -> Transform3D:
 	if not _rifle_alignment_valid:
 		_measure_rifle_alignment()
-	return Transform3D(raw_right_pose.basis.orthonormalized() * _rifle_alignment, raw_right_pose.origin)
+	return Transform3D(target.basis.orthonormalized() * _rifle_alignment, target.origin)
 
 
 ## 由枪身朝向倒推手腕朝向；位置仍是手柄映射的手腕点，枪身围绕它以固定安装姿态挂在手上。
