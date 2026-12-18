@@ -223,6 +223,16 @@ func _update_targets(delta: float, aim: Vector3) -> void:
 		_mats[&"reticle"].albedo_texture = locked_reticle_texture
 
 
+func begin_sweep() -> void:
+	if tracker != null:
+		tracker.sweeping = true
+
+
+func end_sweep() -> void:
+	if tracker != null:
+		tracker.sweeping = false
+
+
 ## 准星射线上距离 distance 处的世界坐标，供武器弹道取第二点。
 func get_aim_point(distance: float) -> Vector3:
 	return global_position + global_basis * current_aim_direction() * distance

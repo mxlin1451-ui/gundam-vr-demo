@@ -1,5 +1,5 @@
 extends MeshInstance3D
-## Pooled beam bolt: one draw call, moves in world space, stops at the first ray hit.
+## 短射按速度飞行，长照射从枪口到首个遮挡物只用一个直束网格。
 
 ## 显式指定优先，否则取素材配置。
 @export var bolt_shader: Shader
@@ -10,10 +10,12 @@ static var _default_shader: Shader
 @export var speed: float = 220.0
 @export var length: float = 50.0
 @export var lifetime: float = 0.48
-@export var width: float = 1.0
+@export var width: float = 1.5
 signal heat_hit(point: Vector3)
 const Heat = preload("res://scripts/cockpit/heat_source.gd")
 const Combat = preload("res://scripts/weapons/combat.gd")
+const BeamCollision = preload("res://scripts/weapons/beam/beam_collision.gd")
+const Part = preload("res://scripts/cockpit/enemy_part.gd")
 @export var tint: Color = Combat.PLAYER_FX
 var hostile := false
 var damage: int = Combat.DAMAGE[Combat.Mode.RIFLE]
@@ -26,6 +28,12 @@ var _tail: float = 0.0
 var _age: float = 0.0
 var _stopped: bool = false
 var _flash: GPUParticles3D
+var _collision := BeamCollision.new()
+const SWEEP_SECONDS := 0.55
+var _damaged := {}
+var _previous_origin: Vector3
+var _previous_dir: Vector3
+var sweeping := false
 
 
 static func _default_bolt_shader() -> Shader:
@@ -36,6 +44,8 @@ static func _default_bolt_shader() -> Shader:
 
 
 func _ready() -> void:
+	if hostile:
+		width = 1.0
 	if _unit_mesh == null:
 		_unit_mesh = _build_unit_mesh()
 	if _material == null:
@@ -53,7 +63,7 @@ func _ready() -> void:
 	_deactivate()
 
 
-func fire(origin: Vector3, direction: Vector3, exclude: Array[RID]) -> void:
+func fire(origin: Vector3, direction: Vector3, exclude: Array[RID], sweep_range := 0.0) -> void:
 	_origin = origin
 	_dir = direction.normalized()
 	_exclude = exclude
@@ -61,6 +71,15 @@ func fire(origin: Vector3, direction: Vector3, exclude: Array[RID]) -> void:
 	_tail = 0.0
 	_age = 0.0
 	_stopped = false
+	sweeping = sweep_range > 0.0
+	_damaged.clear()
+	top_level = not sweeping
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if sweeping else Node.PHYSICS_INTERPOLATION_MODE_ON
+	set_instance_shader_parameter("continuous", sweeping)
+	if sweeping:
+		length = sweep_range
+		_previous_origin = origin
+		_previous_dir = _dir
 	_flash.global_position = origin
 	_flash.restart()
 	active = true
@@ -68,7 +87,65 @@ func fire(origin: Vector3, direction: Vector3, exclude: Array[RID]) -> void:
 	reset_physics_interpolation()
 
 
+func aim_sweep(origin: Vector3, direction: Vector3) -> void:
+	_origin = origin
+	_dir = direction.normalized()
+
+
+func attach_to_muzzle(muzzle: Vector3) -> void:
+	if sweeping and visible:
+		global_position = muzzle - global_basis.z * 0.5
+
+
+func stop_sweep() -> void:
+	if sweeping:
+		_deactivate()
+
+
+func _advance_sweep() -> void:
+	var space := get_world_3d().direct_space_state
+	# 按远端扫过的弧长补查中间姿态。每个姿态只取最近遮挡，最终姿态决定可见长度。
+	var travel := _previous_origin.distance_to(_origin) + length * _previous_dir.angle_to(_dir)
+	var steps := clampi(ceili(travel / (width * 0.5)), 1, 128)
+	for i in range(1, steps + 1):
+		var t := float(i) / steps
+		var start := _previous_origin.lerp(_origin, t)
+		var axis := _previous_dir.slerp(_dir, t) if i < steps else _dir
+		var hit := _collision.sweep(space, start, axis * length, t)
+		if not hit.is_empty():
+			_player_hit(hit)
+		if i == steps:
+			_head = length if hit.is_empty() else clampf((hit.position - start).dot(axis), 0.0, length)
+	_previous_origin = _origin
+	_previous_dir = _dir
+	_update_transform()
+
+
+func _player_hit(hit: Dictionary) -> void:
+	var collider: CollisionObject3D = hit.collider
+	if (collider.collision_layer & (Combat.ENEMY_LAYER | Heat.MISSILE_LAYER)) == 0:
+		return
+	var target: CollisionObject3D = collider.unit if collider is Part else collider
+	var id := target.get_instance_id()
+	if _damaged.has(id):
+		return
+	_damaged[id] = true
+	heat_hit.emit(hit.position)
+	if collider.has_method("receive_hit"):
+		# 首次接触决定整次照射的部位倍率，沿用步枪命中路径，避免触发光剑切断。
+		var amount := roundi(damage * collider.weight) if sweeping and collider is Part else damage
+		collider.receive_hit(amount)
+
+
 func _physics_process(delta: float) -> void:
+	if sweeping:
+		if _age + 1e-8 >= SWEEP_SECONDS:
+			_deactivate()
+			return
+		_collision.prepare(get_tree(), 0.0, width * 0.5, _exclude)
+		_advance_sweep()
+		_age += delta
+		return
 	_age += delta
 	if _age >= lifetime:
 		_deactivate()
@@ -78,24 +155,29 @@ func _physics_process(delta: float) -> void:
 		_tail = minf(_tail + step, _head)
 	else:
 		var next_head := _head + step
-		var query := PhysicsRayQueryParameters3D.create(_origin + _dir * _head, _origin + _dir * next_head)
-		query.exclude = _exclude
-		query.collide_with_areas = true
-		query.collision_mask = 1 | (Combat.SHIELD_LAYER if hostile else (Combat.ENEMY_LAYER | Heat.MISSILE_LAYER))
-		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		var start := _origin + _dir * _head
+		var space := get_world_3d().direct_space_state
+		var hit: Dictionary
+		if hostile:
+			var query := PhysicsRayQueryParameters3D.create(start, start + _dir * step, 1 | Combat.SHIELD_LAYER, _exclude)
+			query.collide_with_areas = true
+			hit = space.intersect_ray(query)
+		else:
+			_collision.prepare(get_tree(), delta, width * 0.5, _exclude)
+			hit = _collision.sweep(space, start, _dir * step)
 		if not hit.is_empty():
 			if hostile:
 				var player: Node = hit.collider.get_parent() if hit.collider.collision_layer & Combat.SHIELD_LAYER else hit.collider
 				var impact := player.get_node_or_null("SeatYaw/CockpitInterior/ImpactFX")
 				if impact != null:
 					impact.trigger()
-			elif hit.collider.collision_layer & (Combat.ENEMY_LAYER | Heat.MISSILE_LAYER):
-				heat_hit.emit(hit.position)
-			if hit.collider.collision_layer & Combat.SHIELD_LAYER:
-				hit.collider.receive_hit(damage, hit.position)
-			elif hit.collider.has_method("receive_hit"):
-				hit.collider.receive_hit(damage)
-			next_head = (hit.position - _origin).dot(_dir)
+				if hit.collider.collision_layer & Combat.SHIELD_LAYER:
+					hit.collider.receive_hit(damage, hit.position)
+				elif hit.collider.has_method("receive_hit"):
+					hit.collider.receive_hit(damage)
+			else:
+				_player_hit(hit)
+			next_head = maxf(0.0, (hit.position - _origin).dot(_dir))
 			_stopped = true
 		_head = next_head
 		_tail = maxf(_head - length, 0.0)
@@ -121,6 +203,7 @@ func _update_transform() -> void:
 
 func _deactivate() -> void:
 	active = false
+	sweeping = false
 	visible = false
 	set_physics_process(false)
 

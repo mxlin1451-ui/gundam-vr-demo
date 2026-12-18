@@ -1,10 +1,13 @@
 extends Node3D
-## 按住蓄力，松开时按当前枪口与瞄准点发射一次。
+## 松开扳机发射。长照射固定在枪口，整次共用一次后座和枪声。
 
 const FlightInput = preload("res://scripts/debug_flight/flight_input.gd")
 const Combat = preload("res://scripts/weapons/combat.gd")
 const BeamBolt = preload("res://scripts/weapons/beam/beam_bolt.gd")
 const HudSphere = preload("res://scripts/cockpit/hud_sphere.gd")
+const Heat = preload("res://scripts/cockpit/heat_source.gd")
+const SWEEP_DAMAGE := 80
+const SWEEP_RANGE := 800.0
 
 @export var flight_input: FlightInput
 @export var sight: HudSphere
@@ -28,6 +31,7 @@ var _next_explosion := 0
 signal shot_fired(origin: Vector3, direction: Vector3)
 
 var _bolts: Array[BeamBolt] = []
+var _sweep: BeamBolt
 var _exclude: Array[RID] = []
 var _cooldown: float = 0.0
 var _held := false
@@ -37,6 +41,8 @@ var _glow := MeshInstance3D.new()
 
 
 func _ready() -> void:
+	# 手臂在优先级 100 完成 IK 和后座，随后将直束根部贴到可见枪口。
+	process_priority = 110
 	_sound.volume_db = -5.0
 	add_child(_sound)
 	_glow.mesh = Combat.spark_mesh(Vector2.ONE)
@@ -94,6 +100,8 @@ func _show_explosion(point: Vector3) -> void:
 
 
 func _process(delta: float) -> void:
+	if _sweep != null and _sweep.active:
+		_sweep.attach_to_muzzle(arm_controller.get_muzzle_position())
 	for i in _explosions.size():
 		var fx := _explosions[i]
 		if not fx.visible:
@@ -107,9 +115,19 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	if flight_input == null:
-		return
-	if not _can_fire() or (flight_input.xr_active and not flight_input.right_hand_pose_valid) or flight_input.input_interrupted:
+	var can_shoot := _can_fire() and (flight_input == null or (not flight_input.input_interrupted
+		and (not flight_input.xr_active or flight_input.right_hand_pose_valid)))
+	if _sweep != null:
+		if not can_shoot or not _sweep.active:
+			_sweep.stop_sweep()
+			_sweep = null
+			if is_instance_valid(sight):
+				sight.end_sweep()
+		else:
+			arm_controller.align_barrel()
+			var origin := arm_controller.get_muzzle_position()
+			_sweep.aim_sweep(origin, _shot_direction(origin))
+	if not can_shoot or flight_input == null:
 		_held = false
 		_charge = 0.0
 		_glow.hide()
@@ -135,18 +153,38 @@ func _can_fire() -> bool:
 	return flight_input == null or (flight_input.controls_enabled and flight_input.saber_stance < 0.5)
 
 
-## 可供武器开火事件直接调用。弹道两点为枪口与准星射线上的瞄准点；后座在此转到 ArmRig 局部。
+## 只有准星射线实际穿过敌弹才取它的深度。会聚点始终留在射线上，不吸附弹心。
+func _shot_direction(origin: Vector3) -> Vector3:
+	var eye := sight.global_position
+	var point := sight.get_aim_point(aim_distance)
+	var query := PhysicsRayQueryParameters3D.create(eye, point, Heat.MISSILE_LAYER)
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		var axis := (point - eye).normalized()
+		var depth := axis.dot(hit.collider.global_position - eye)
+		if depth > axis.dot(origin - eye):
+			point = eye + axis * depth
+	return (point - origin).normalized()
+
+
 func try_fire(charged := false) -> bool:
-	if not _can_fire() or _cooldown > 0.0: return false
+	if not _can_fire() or _cooldown > 0.0 or _sweep != null: return false
 	var bolt := _free_bolt()
 	if bolt == null: return false
+	if charged:
+		_sweep = bolt
+		sight.begin_sweep()
 	var origin := arm_controller.shot_origin()
-	var direction := (sight.get_aim_point(aim_distance) - origin).normalized()
-	# 对象池复用时同时恢复三项，避免短射继承上一发的倍率。
-	bolt.length = 120.0 if charged else 50.0
-	bolt.width = 1.9 if charged else 1.0
-	bolt.damage = Combat.DAMAGE[Combat.Mode.RIFLE] * (2 if charged else 1)
-	bolt.fire(origin, direction, _exclude)
+	if charged:
+		origin = arm_controller.get_muzzle_position()
+	var direction := _shot_direction(origin)
+	# 池中上一次可能是长照射，短射恢复原始长度。
+	bolt.length = 50.0
+	bolt.width = 3.8 if charged else 1.5
+	bolt.damage = SWEEP_DAMAGE if charged else Combat.DAMAGE[Combat.Mode.RIFLE]
+	bolt.fire(origin, direction, _exclude, SWEEP_RANGE if charged else 0.0)
 	_sound.stream = long_sound if charged else short_sound
 	if AudioServer.get_driver_name() != "Dummy":
 		_sound.play()

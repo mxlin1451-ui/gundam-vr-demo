@@ -2,10 +2,14 @@ extends "res://scripts/cockpit/heat_source.gd"
 ## 仅敌方导弹注册雷达热源。烟留在世界坐标，弹头销毁后再消散。
 const Combat = preload("res://scripts/weapons/combat.gd")
 const SPEED := 96.0
+const INTERCEPT_RADIUS := 0.825
 const SMOKE_LIFE := 1.65
 var player_fired := false
 var target: Node3D
+var aim_part: CollisionShape3D
+var aim_local := Vector3.ZERO
 var direction := Vector3.FORWARD
+var previous_position: Vector3
 var age := 0.0
 var spent := false
 var _motor := Node3D.new()
@@ -15,13 +19,16 @@ var _flare := MeshInstance3D.new()
 
 
 func _ready() -> void:
+	previous_position = global_position
 	if player_fired:
 		collision_layer = 0
 		collision_mask = 0
 		monitoring = false
 	else:
 		super()
-		(get_child(0) as CollisionShape3D).shape.radius = 0.55
+		(get_child(0) as CollisionShape3D).shape.radius = INTERCEPT_RADIUS
+		# 先让光束对当前步的相对轨迹做迎击，再执行敌弹自身的命中。
+		process_physics_priority = 1
 	add_child(_motor)
 	var hull := MeshInstance3D.new()
 	var shell := CapsuleMesh.new()
@@ -88,7 +95,25 @@ func _orient() -> void:
 	global_basis = Basis.looking_at(direction, Vector3.RIGHT if absf(direction.y) > 0.98 else Vector3.UP)
 
 
+func _steered_direction(delta: float, next_age: float) -> Vector3:
+	var point := aim_part.to_global(aim_local) if is_instance_valid(aim_part) else target.global_position
+	var to_target := point - global_position
+	if next_age > (0.075 if player_fired else 0.16) and not to_target.is_zero_approx():
+		var desired := to_target.normalized()
+		var turn := direction.angle_to(desired)
+		if turn > 0.0001:
+			return direction.slerp(desired, minf(1.0, delta * (7.5 if player_fired else 3.45) / turn)).normalized()
+	return direction
+
+
+func intercept_motion(delta: float) -> Vector3:
+	if not is_physics_processing() or not can_process() or not is_instance_valid(target):
+		return Vector3.ZERO
+	return _steered_direction(delta, age + delta) * SPEED * delta
+
+
 func _physics_process(delta: float) -> void:
+	previous_position = global_position
 	age += delta
 	if spent:
 		if age > SMOKE_LIFE:
@@ -100,12 +125,7 @@ func _physics_process(delta: float) -> void:
 	if not player_fired and not target.flight_input.controls_enabled:
 		_retire(false)
 		return
-	var to_target := target.global_position - global_position
-	if age > (0.075 if player_fired else 0.16) and not to_target.is_zero_approx():
-		var desired := to_target.normalized()
-		var turn := direction.angle_to(desired)
-		if turn > 0.0001:
-			direction = direction.slerp(desired, minf(1.0, delta * (7.5 if player_fired else 3.45) / turn)).normalized()
+	direction = _steered_direction(delta, age)
 	_orient()
 	var end := global_position + direction * (210.0 if player_fired else SPEED) * delta
 	var mask := Combat.ENEMY_LAYER if player_fired else 1 | Combat.SHIELD_LAYER

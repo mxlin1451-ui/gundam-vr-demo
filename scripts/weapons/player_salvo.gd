@@ -28,7 +28,13 @@ func _physics_process(delta: float) -> void:
 		var spread := Vector3((-1.0 if left else 1.0) * (0.55 + row * 0.13), 0.75 - row * 0.46, -1.0)
 		var missile := Missile.new()
 		missile.player_fired = true
-		missile.target = targets[i % targets.size()]
+		var unit := targets[i % targets.size()]
+		missile.target = unit
+		# 机体原点可能落在两腿之间。跟随动画中的装甲中心，仍由实际碰撞判定命中。
+		var torso := unit.parts.get(&"Torso") as Enemy.Part
+		if torso != null and not torso.detached:
+			missile.aim_part = torso.shape
+			missile.aim_local = torso.skin_mesh.get_aabb().get_center()
 		missile.direction = (player.global_basis * spread).normalized()
 		missile.top_level = true
 		missile.position = origin + missile.direction * 1.4

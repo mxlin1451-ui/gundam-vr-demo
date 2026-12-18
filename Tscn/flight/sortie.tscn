@@ -8,16 +8,19 @@
 [node name="Sortie" unique_id=1022641030 instance=ExtResource("base")]
 script = ExtResource("startup")
 
-[node name="EnemyMS" parent="." index="10"]
+[node name="ReferenceGrid" parent="." index="1" unique_id=1520748367]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -138.67093, -88.25756, -979.82153)
+
+[node name="EnemyMS" parent="." index="10" unique_id=1420496898]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -300)
 
 [node name="MissileLauncher" type="Node" parent="." index="15" unique_id=375128794]
 script = ExtResource("launcher")
 
-[node name="WingLeft" parent="." node_paths=PackedStringArray("target") instance=ExtResource("wing")]
+[node name="WingLeft" parent="." index="16" unique_id=81359743 node_paths=PackedStringArray("target") instance=ExtResource("wing")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 10, -360)
 target = NodePath("../MechaPlayer")
 
-[node name="WingRight" parent="." node_paths=PackedStringArray("target") instance=ExtResource("wing")]
+[node name="WingRight" parent="." index="17" unique_id=1871582035 node_paths=PackedStringArray("target") instance=ExtResource("wing")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 64, -12, -410)
 target = NodePath("../MechaPlayer")

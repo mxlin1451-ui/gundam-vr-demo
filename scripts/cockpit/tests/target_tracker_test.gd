@@ -75,17 +75,22 @@ func _run() -> void:
 	check(not _marker(missile).visible and not _marker(missile).arrow.visible, "no missile arrow even nearby")
 	_tick(0.1, Vector3.RIGHT)
 	check(tracker.state == Tracker.State.NONE, "aim leaving the triangle cancels tracking")
+	check(enemy in tracker.missile_targets() and front in tracker.missile_targets(), "no rifle subject required")
+	hud.flight_input.saber_stance = 1.0
+	_tick(0.0)
+	check(enemy in tracker.missile_targets() and not hud._reticle.visible, "saber keeps ranged missile frames")
+	hud.flight_input.saber_stance = 0.0
 	var off := Vector3(0.015, 0, -1).normalized()
 	_tick(0.1, off)
 	var centre: Vector3 = hud.to_local(enemy.global_position).normalized()
 	check(hud.current_aim_direction().is_equal_approx(off.slerp(centre, 0.6)), "tracking snap at 60 percent")
 	_tick(0.89)
 	check(tracker.subject == enemy and tracker.state == Tracker.State.TRACKING, "new one-second hold")
-	check(tracker.missile_targets().is_empty(), "no missiles during acquisition")
+	check(enemy in tracker.missile_targets(), "ranged frame is sufficient during acquisition")
 	_tick(0.01)
 	check(tracker.missile_targets().front() == enemy and front in tracker.missile_targets()
 		and side not in tracker.missile_targets() and missile not in tracker.missile_targets(), "only in-window ranged contacts")
-	check(_marker(front).label.text.begins_with("M "), "secondary missile lock visible")
+	check(not _marker(front).label.text.begins_with("M "), "distance has no redundant missile label")
 	check(tracker.state == Tracker.State.LOCKED and hud._primary.visible
 		and not hud._double_v.visible and not hud._primary.subject_mark.visible, "clip already contains double V")
 	for i in 31:
@@ -100,10 +105,12 @@ func _run() -> void:
 	_tick(0.0)
 	check(_marker(enemy).arrow.visible and _marker(enemy).ranged.visible and hud._double_v.visible,
 		"front subject beyond deadzone retains marker with arrow")
+	check(enemy in tracker.missile_targets(), "retained forward frame remains eligible")
 	enemy.global_position = Vector3(0, 0, 160)
 	_tick(0.0)
 	check(_marker(enemy).arrow.visible and not _marker(enemy).ranged.visible and not hud._double_v.visible,
 		"rear subject only shows arrow")
+	check(enemy not in tracker.missile_targets(), "rear arrow alone is ineligible")
 	enemy.global_position = old_position
 	hud.flight_input.aim_pose_valid = true
 	hud.flight_input.unbounded_aim = Vector3.LEFT
@@ -113,10 +120,19 @@ func _run() -> void:
 	hud.flight_input.aim_pose_valid = false
 	check(tracker.state == Tracker.State.NONE and hud.current_aim_direction() == Vector3.FORWARD, "0.3 s departure releases")
 	_tick(1.0)
+	hud.begin_sweep()
+	_tick(0.01, off)
+	check(tracker.state == Tracker.State.LOCKED, "small aim changes keep the initial lock")
+	_tick(0.01, Vector3.LEFT)
+	check(tracker.state == Tracker.State.NONE and hud.current_aim_direction() == Vector3.LEFT, "sweep breaks lock immediately")
+	_tick(0.1, off)
+	check(hud.current_aim_direction() == off and tracker.subject == null, "sweep crosses a new frame without snapping")
+	hud.end_sweep()
+	_tick(1.0)
 	_tick(0.0, Vector3.FORWARD, 0.5)
 	check(not tracker.switching, "exact switch threshold is idle")
 	_tick(0.25, Vector3.FORWARD, 0.51)
-	check(tracker.missile_targets().is_empty(), "switch blocks firing")
+	check(front in tracker.missile_targets() and enemy in tracker.missile_targets(), "switch retains both frames")
 	var destination: Vector3 = hud.to_local(front.global_position).normalized()
 	check(tracker.subject == front and tracker.switching and hud.current_aim_direction().is_equal_approx(centre.slerp(destination, 0.5)), "halfway switch")
 	_tick(0.25, Vector3.FORWARD, 1.0)
@@ -128,7 +144,7 @@ func _run() -> void:
 	front.global_position = Vector3(0, 0, -100)
 	_tick(0.0)
 	check(tracker.in_melee and tracker.state == Tracker.State.LOCKED, "100 m preserves completed lock")
-	check(tracker.missile_targets().is_empty(), "melee lock excludes missiles")
+	check(front not in tracker.missile_targets() and enemy in tracker.missile_targets(), "only exclude the melee contact")
 	for i in 36:
 		await process_frame
 	check(hud._primary.melee.visible and hud._primary.melee.is_locked, "handoff to completed icon")
@@ -192,6 +208,7 @@ func _run() -> void:
 		if entry.source != null:
 			counts[entry.band] += 1
 	check(counts == [11, 8, 1], "one shared pool, counts %s" % [counts])
+	check(tracker.missile_targets().size() == 8, "eight ranged contacts with a melee subject")
 	tracker.subject.free()
 	_tick(0.0, Vector3.RIGHT)
 	check(tracker.subject == null and not hud._double_v.visible, "deleted subject leaves no stale lock")

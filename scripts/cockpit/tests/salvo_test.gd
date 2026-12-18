@@ -28,8 +28,11 @@ func _run() -> void:
 		await physics_frame
 	check(salvo.cooldown == 0.0 and salvo.get_child_count() == 0, "no fire or cooldown before lock")
 	input.inject_actions({})
-	for i in 120:
+	for i in 60:
 		await physics_frame
+		if body.tracker.missile_targets().size() == 3:
+			break
+	check(body.tracker.state != body.tracker.State.LOCKED, "first salvo precedes rifle lock")
 	var targets = body.tracker.missile_targets()
 	check(targets.size() == 3 and targets.front() == units[0], "three ranged locks, primary first")
 	input.inject_actions({&"missile_salvo": true})
@@ -53,10 +56,11 @@ func _run() -> void:
 	check(salvo.cooldown == 0.0 and salvo.get_child_count() == 0, "held trigger does not fire after reload")
 	units[1].hide()
 	units[2].hide()
-	input.inject_actions({})
+	input.inject_actions({&"saber_stance": 1.0})
 	for i in 4:
 		await physics_frame
-	input.inject_actions({&"missile_salvo": true})
+	check(body.tracker.subject == null, "saber has no rifle lock")
+	input.inject_actions({&"saber_stance": 1.0, &"missile_salvo": true})
 	for i in 4:
 		await physics_frame
 	check(salvo.get_child_count() == 8, "single lock receives all eight")

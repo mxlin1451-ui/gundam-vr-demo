@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Missile = preload("res://scripts/weapons/guided_missile.gd")
 var failures := 0
 
 
@@ -65,23 +66,29 @@ func _run() -> void:
 	var shot = rifle._bolts[0]
 	if live:
 		check(rifle._sound.playing, "charged audio playback")
-	check(shot.active and shot.damage == 20 and shot.width > 1.0 and shot.length > 50.0 and rifle._sound.stream == rifle.long_sound, "charged shot")
+	check(shot.active and shot.damage == 80 and shot.width == 3.8 and shot.length == 800.0 and rifle._sound.stream == rifle.long_sound, "charged shot")
+	check(shot.sweeping and hud.tracker.sweeping and enemy.hp == 20, "full charge immediately reaches the target, hp=%d" % enemy.hp)
 	await _frames(83)
-	check(enemy.hp == 80, "charged impact deals double once")
+	check(not shot.active and not hud.tracker.sweeping, "beam expires and releases sight")
+	check(enemy.hp == 20, "charged impact damages the target only once")
 	input.inject_actions({"fire_primary": 1.0})
 	await _frames(5)
 	input.inject_actions({})
 	await _frames(2)
 	if live:
 		check(rifle._sound.playing, "short audio playback")
-	check(shot.active and shot.damage == 10 and shot.width == 1.0 and shot.length == 50.0 and rifle._sound.stream == rifle.short_sound, "pool restores short bolt")
+	check(shot.active and shot.damage == 10 and shot.width == 1.5 and shot.length == 50.0 and rifle._sound.stream == rifle.short_sound, "pool restores short bolt")
 	await _frames(70)
-	check(enemy.hp == 70, "short impact")
+	check(enemy.hp == 10, "short impact")
 	input.inject_actions({"fire_primary": 1.0})
 	await _frames(12)
 	input.inject_actions({"saber_stance": 1.0})
 	await _frames(4)
 	check(not rifle._held and not shot.active, "switch cancels charge")
+	input.inject_actions({})
+	enemy.hide()
+	await _frames(42)
+	await _test_rifle_aim(player, rifle)
 	hud.set_process(false)
 	player.freeze = true
 	var ticks = hud.get_node("SmPitchTicks")
@@ -99,3 +106,37 @@ func _run() -> void:
 	await _frames(5)
 	print("CHARGE ALERT failures=", failures)
 	quit(failures)
+
+
+func _test_rifle_aim(player, rifle) -> void:
+	player.freeze = true
+	var input = player.flight_input
+	var hud = rifle.sight
+	var missile := Missile.new()
+	var point: Vector3 = hud.get_aim_point(30.0)
+	missile.position = point + Vector3.RIGHT * 1.2
+	current_scene.add_child(missile)
+	missile.set_physics_process(false)
+	await _frames(3)
+	var muzzle: Vector3 = rifle.arm_controller.shot_origin()
+	check(rifle._shot_direction(muzzle).is_equal_approx(muzzle.direction_to(hud.get_aim_point(rifle.aim_distance))),
+		"off-axis missile cannot attract the sight")
+	missile.global_position = point + Vector3.RIGHT * 0.45
+	await _frames(2)
+	check(rifle.try_fire(), "near intercept shot")
+	var bolt = rifle._bolts[0]
+	check(bolt._dir.is_equal_approx(bolt._origin.direction_to(point)), "converge at the missile depth on the sight ray")
+	await _frames(40)
+	check(missile.spent, "real muzzle intercepts the nearby missile")
+	check(rifle.try_fire(true), "start charged sweep")
+	await _frames(5)
+	var first: Vector3 = bolt._dir
+	input.aim_direction = Vector3(0.32, 0, -1).normalized()
+	await _frames(4)
+	check(first.angle_to(bolt._dir) > 0.2 and bolt._head == 800.0, "wrist input pivots the full 800 m beam")
+	await process_frame
+	check(bolt.to_global(Vector3(0, 0, 0.5)).distance_to(rifle.arm_controller.get_muzzle_position()) < 0.001,
+		"root follows the animated muzzle")
+	input.saber_stance = 1.0
+	await _frames(2)
+	check(not hud.tracker.sweeping and not bolt.active and not bolt.visible, "switch removes the entire beam")

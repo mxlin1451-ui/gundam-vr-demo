@@ -7,7 +7,6 @@ var ranged: MeshInstance3D
 var arrow: MeshInstance3D
 var label := Label3D.new()
 var _metres := -1
-var _missile_locked := false
 
 
 func setup(hud) -> void:
@@ -26,7 +25,7 @@ func setup(hud) -> void:
 func display(hud, entry, primary: bool, animated: bool, half: Vector2) -> void:
 	var dir: Vector3 = entry.direction
 	var enemy: bool = entry.source.can_lock()
-	var draw_frame: bool = entry.inside or (primary and dir.z < 0.0)
+	var draw_frame: bool = entry.has_frame(primary)
 	arrow.visible = enemy and not entry.inside and hud.arrow_texture != null
 	visible = draw_frame or arrow.visible
 	if not visible:
@@ -48,7 +47,6 @@ func display(hud, entry, primary: bool, animated: bool, half: Vector2) -> void:
 			width = hud.melee_lock_size.x
 		label.position = Vector3(width * 0.5 + 0.04, -width * 0.5 - 0.01, 0.0)
 		var metres: int = roundi(entry.distance)
-		if metres != _metres or _missile_locked != entry.missile_locked:
+		if metres != _metres:
 			_metres = metres
-			_missile_locked = entry.missile_locked
-			label.text = ("M  " if _missile_locked else "") + "%d m" % metres
+			label.text = "%d m" % metres

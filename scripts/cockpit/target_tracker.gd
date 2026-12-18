@@ -14,8 +14,10 @@ class Contact:
 	var direction := Vector3.ZERO
 	var inside := false
 	var band := Band.RADAR
-	var missile_time := 0.0
-	var missile_locked := false
+
+	# 前方主体越过死区后仍显示框，其他越界目标只显示箭头。
+	func has_frame(primary: bool) -> bool:
+		return inside or (primary and direction.z < 0.0)
 
 @export var radar_range := 1000.0
 @export var ranged_range := 800.0
@@ -36,6 +38,7 @@ var _switch_held := false
 @export_range(1.0, 5.0) var release_widths := 2.0
 @export_range(0.01, 2.0) var release_seconds := 0.3
 var switching := false
+var sweeping := false
 var _switch_from := Vector3.ZERO
 var _switch_time := 0.0
 var _release_time := 0.0
@@ -77,8 +80,6 @@ func _refresh() -> void:
 			var source := found.pop_back() as HeatSource
 			if _valid(source):
 				entry.source = source
-				entry.missile_time = 0.0
-				entry.missile_locked = false
 				break
 
 
@@ -108,26 +109,10 @@ func _select(source: HeatSource, near: bool) -> void:
 	in_melee = near
 
 
-## HUD 每帧调用一次。melee_ready 表示同一目标的追踪图案已真正显示。
-func advance(delta: float, hud, aim: Vector3, switch_axis: float, melee_ready: bool, returning: bool) -> void:
-	_advance_sight(delta, hud, aim, switch_axis, melee_ready, returning)
-	# 主准星仍只跟随一架。其余远程框在同一视窗内独立计时，出窗即清空。
-	var ranging := not in_melee and subject != null and not aim.is_zero_approx()
-	for entry in contacts:
-		if not ranging or entry.source == null or entry.band != Band.RANGED or not entry.inside:
-			entry.missile_time = 0.0
-			entry.missile_locked = false
-			continue
-		entry.missile_time = minf(HOLD, entry.missile_time + delta)
-		entry.missile_locked = state == State.LOCKED and not switching and (entry.source == subject or entry.missile_time + 1e-8 >= HOLD)
-
-
 func missile_targets() -> Array[HeatSource]:
 	var targets: Array[HeatSource] = []
-	if in_melee or state != State.LOCKED or switching or not _valid(subject):
-		return targets
 	for entry in contacts:
-		if not entry.missile_locked or not _valid(entry.source):
+		if entry.band != Band.RANGED or not _valid(entry.source) or not entry.has_frame(entry.source == subject):
 			continue
 		var distance := global_position.distance_to(entry.source.global_position)
 		if distance <= melee_range or distance > ranged_range:
@@ -139,7 +124,8 @@ func missile_targets() -> Array[HeatSource]:
 	return targets
 
 
-func _advance_sight(delta: float, hud, aim: Vector3, switch_axis: float, melee_ready: bool, returning: bool) -> void:
+## HUD 每帧调用一次。melee_ready 表示同一目标的追踪图案已真正显示。
+func advance(delta: float, hud, aim: Vector3, switch_axis: float, melee_ready: bool, returning: bool) -> void:
 	_refresh_left -= delta
 	if _refresh_left <= 0.0:
 		_refresh()
@@ -216,11 +202,15 @@ func _advance_sight(delta: float, hud, aim: Vector3, switch_axis: float, melee_r
 			_select(current.source, false)
 			var displaced := (_switch_offset * aim).angle_to(_target_dir) > release_widths * _snap_angle
 			_release_time = _release_time + delta if displaced and not returning else 0.0
-			if _release_time + 1e-8 >= release_seconds:
+			if (sweeping and displaced) or _release_time + 1e-8 >= release_seconds:
 				_select(null, false)
 			return
 		if current.inside and contains_aim(current.direction, aim, hud.hud_radius, hud.lock_size.x):
 			candidate = current
+	# 横扫途中不重新吸附沿途经过的目标，避免抢回枪口。
+	if sweeping:
+		_select(null, false)
+		return
 	_select(candidate.source if candidate != null else null, false)
 	if candidate != null:
 		_target_dir = candidate.direction
@@ -233,6 +223,9 @@ func assisted_direction(aim: Vector3) -> Vector3:
 	if switching:
 		return _switch_from.slerp(_target_dir, _switch_time / switch_seconds)
 	if state == State.LOCKED:
+		# 发射按物理步采样，可能早于下一次 HUD 更新。
+		if sweeping and (_switch_offset * aim).angle_to(_target_dir) > release_widths * _snap_angle:
+			return aim
 		return _target_dir
 	if state == State.TRACKING and aim.angle_to(_target_dir) <= _snap_angle:
 		return aim.slerp(_target_dir, snap_strength)

@@ -219,9 +219,9 @@ resource_name = "godot"
 localized_name = "Godot action set"
 actions = [SubResource("Flight_heave"), SubResource("Flight_missile"), SubResource("OpenXRAction_6ivru"), SubResource("OpenXRAction_vfhwq"), SubResource("OpenXRAction_5w03k"), SubResource("OpenXRAction_typ1r"), SubResource("OpenXRAction_clvbf"), SubResource("OpenXRAction_5bppb"), SubResource("OpenXRAction_3k6la"), SubResource("OpenXRAction_i8esw"), SubResource("OpenXRAction_um1hv"), SubResource("OpenXRAction_oqnsu"), SubResource("OpenXRAction_r5bl7"), SubResource("OpenXRAction_ytptc"), SubResource("OpenXRAction_iphn4"), SubResource("OpenXRAction_3p2as"), SubResource("OpenXRAction_wdehm"), SubResource("OpenXRAction_clfly"), SubResource("OpenXRAction_e1frq"), SubResource("OpenXRAction_l7aq8"), SubResource("OpenXRAction_oi0ij"), SubResource("OpenXRAction_m08eo"), SubResource("OpenXRAction_c4j1d"), SubResource("OpenXRAction_sopde"), SubResource("OpenXRAction_sow2k"), SubResource("Flight_move_horizontal"), SubResource("Flight_pitch_yaw"), SubResource("Flight_shield"), SubResource("Flight_dodge"), SubResource("Flight_attitude_clutch"), SubResource("Flight_thruster_boost"), SubResource("Flight_fire_primary"), SubResource("Flight_saber_stance"), SubResource("Flight_target_switch"), SubResource("Flight_recenter"), SubResource("Flight_dodge_click"), SubResource("Flight_dodge_tap")]
 
-[sub_resource type="OpenXRIPBinding" id="Vive_missile"]
-action = SubResource("Flight_missile")
-binding_path = "/user/hand/right/input/menu/click"
+[sub_resource type="OpenXRIPBinding" id="Vive_heave"]
+action = SubResource("Flight_heave")
+binding_path = "/user/hand/left/input/menu/click"
 
 [sub_resource type="OpenXRIPBinding" id="Vive_Flight_move_horizontal_left"]
 action = SubResource("Flight_move_horizontal")
@@ -279,9 +279,9 @@ binding_path = "/user/hand/left/output/haptic"
 action = SubResource("OpenXRAction_sow2k")
 binding_path = "/user/hand/right/output/haptic"
 
-[sub_resource type="OpenXRIPBinding" id="Vive_heave"]
-action = SubResource("Flight_heave")
-binding_path = "/user/hand/left/input/menu/click"
+[sub_resource type="OpenXRIPBinding" id="Vive_missile"]
+action = SubResource("Flight_missile")
+binding_path = "/user/hand/right/input/menu/click"
 
 [sub_resource type="OpenXRIPBinding" id="Vive_dodge_click"]
 action = SubResource("Flight_dodge_click")

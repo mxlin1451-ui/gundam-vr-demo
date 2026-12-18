@@ -33,12 +33,12 @@ func _run() -> void:
 	var fore: Part = enemy.parts["LowerArm_R"]
 	var torso: Part = enemy.parts["Torso"]
 	var point := hand.shape.to_global(hand.skin_mesh.get_aabb().get_center())
-	var contact: Dictionary = saber._contact(point - Vector3.FORWARD * 0.01, point)
-	check(contact.get("collider") == hand, "sweep hits animated hand")
+	var contact: Dictionary = saber._contact(point - Vector3.RIGHT * 2.78, point + Vector3.RIGHT * 2.78)
+	check(contact.get("collider_id") == hand.get_instance_id(), "whole blade hits animated hand")
+	await _check_contact(scene, saber, enemy)
 	saber._resolve_hit(hand, point, Vector3.FORWARD, Vector3.RIGHT)
 	saber._resolve_hit(hand, point, Vector3.FORWARD, Vector3.RIGHT)
 	check(enemy.hp == 96 and not hand.detached and hand.skin_mesh.visible, "terminal part once per swing")
-	check(is_equal_approx(saber._pulse_left, 0.1) and is_equal_approx(saber._spark_left, 0.03), "feedback timers")
 	saber._reset_motion()
 	saber._resolve_hit(hand, point, Vector3.FORWARD, Vector3.RIGHT)
 	check(enemy.hp == 92, "new swing can hit the same endpoint")
@@ -88,3 +88,110 @@ func _run() -> void:
 	scene.free()
 	print("SABER_PARTS failures=", failures)
 	quit(failures)
+
+
+func _check_contact(scene: Node3D, saber, enemy) -> void:
+	# 在剑身中央布置一个已知半径的小部件，剑尖和剑根都在外面。
+	saber.set_process(false)
+	saber._set_active(true)
+	saber._ignition = 1.0
+	var emitter: Vector3 = saber._model.to_global(saber.EMITTER)
+	var tip: Vector3 = saber._model.to_global(saber.TIP)
+	var axis := emitter.direction_to(tip)
+	var cross_dir := axis.cross(Vector3.FORWARD).normalized()
+	var part := Part.new()
+	part.unit = enemy
+	part.weight = 0.2
+	part.collision_layer = Combat.ENEMY_LAYER
+	part.collision_mask = 0
+	part.shape.shape = SphereShape3D.new()
+	part.shape.shape.radius = 0.18
+	part.add_child(part.shape)
+	scene.add_child(part)
+	part.global_position = emitter.lerp(tip, 0.5) + cross_dir * 0.25
+	saber.set_physics_process(true)
+	for i in 3:
+		await physics_frame
+	saber.set_physics_process(false)
+	check(enemy.hp == 100 and saber._touching and saber._pulse_strength == 0.65, "light contact pulses without damage")
+	check(saber._bursts.size() >= 1, "first contact emits sparks")
+	if not saber._bursts.is_empty():
+		var burst: GPUParticles3D = saber._bursts[0]
+		check(absf(burst.global_position.distance_to(part.global_position) - 0.215) < 0.01, "sparks at armour surface")
+		check(-burst.global_basis.z.dot(cross_dir) < -0.9 and burst.amount * burst.amount_ratio == 36, "hot sparks travel outwards")
+	for i in 14:
+		saber._physics_process(0.01)
+	check(saber._pulse_strength == 0.25 and saber._bursts.size() >= 5 and enemy.hp == 100, "friction repeats with no damage")
+	var commands = saber.motion_states.flight_input
+	commands.right_hand_pose_valid = true
+	commands.right_hand_local_velocity = Vector3.RIGHT * 2.5
+	for i in 5:
+		saber._physics_process(0.02)
+	check(enemy.hp == 100, "swing below arc threshold")
+	var strike_index: int = saber._burst_index
+	saber._spark_left = 0.028
+	saber._physics_process(0.02)
+	check(saber._burst_index != strike_index and saber._bursts[strike_index].amount_ratio == 1.0, "strike immediately emits a full burst")
+	for i in 2:
+		saber._physics_process(0.02)
+	check(enemy.hp == 96 and saber._pulse_strength == 1.0, "strong strike overrides friction and deals damage once")
+	commands.right_hand_pose_valid = false
+	commands.right_hand_local_velocity = Vector3.ZERO
+	enemy.hp = 100
+	var center := part.global_position
+	var length := emitter.distance_to(tip)
+	saber._has_previous = false
+	for offset in [0.0, length]:
+		var from: Vector3 = center - Vector3.RIGHT * offset
+		var end_contact: Dictionary = saber._contact(from, from + Vector3.RIGHT * length)
+		check(end_contact.get("collider_id") == part.get_instance_id(), "contact at blade end %s" % offset)
+	saber._has_previous = true
+	saber._last_root = center - Vector3.RIGHT * length * 0.5 + Vector3.UP * 2.0
+	saber._last_tip = saber._last_root + Vector3.RIGHT * length
+	var pass_through: Dictionary = saber._contact(saber._last_root + Vector3.DOWN * 4, saber._last_tip + Vector3.DOWN * 4)
+	check(pass_through.get("collider_id") == part.get_instance_id(), "fast crossing with both end poses clear")
+	var pivot := center - Vector3.RIGHT * length * 0.73
+	saber._last_root = pivot
+	saber._last_tip = pivot + Vector3.RIGHT.rotated(Vector3.UP, -0.6) * length
+	var turn: Dictionary = saber._contact(pivot, pivot + Vector3.RIGHT.rotated(Vector3.UP, 0.6) * length)
+	check(turn.get("collider_id") == part.get_instance_id(), "wrist rotation catches mid-blade crossing")
+	commands.xr_active = true
+	saber._physics_process(0.02)
+	check(not saber._has_previous and not saber._touching, "tracking loss clears sweep and contact")
+	commands.xr_active = false
+	part.free()
+	for i in 12:
+		saber._physics_process(0.02)
+	check(not saber._touching and saber._pulse_left <= 0.0, "leaving armour stops haptics")
+	if DisplayServer.get_name() != "headless":
+		await _check_sparks(scene, saber._bursts[strike_index])
+
+
+func _check_sparks(scene: Node3D, burst: GPUParticles3D) -> void:
+	# 隔离发射器，验证真正绘制了由白变橙的粒子，而非仅创建了节点。
+	scene.get_node("HUD").hide()
+	var camera := Camera3D.new()
+	camera.environment = Environment.new()
+	camera.environment.background_mode = Environment.BG_COLOR
+	camera.environment.background_color = Color.BLACK
+	camera.cull_mask = 1 << 19
+	burst.layers = camera.cull_mask
+	scene.add_child(camera)
+	camera.make_current()
+	camera.global_position = burst.global_position + Vector3.BACK * 8.0
+	camera.reset_physics_interpolation()
+	burst.restart()
+	var elapsed := 0.0
+	while elapsed < 0.13:
+		await RenderingServer.frame_post_draw
+		elapsed += burst.get_process_delta_time()
+	var image := root.get_texture().get_image()
+	var orange := 0
+	for y in range(0, image.get_height(), 2):
+		for x in range(0, image.get_width(), 2):
+			var c := image.get_pixel(x, y)
+			if c.r > 0.45 and c.r > c.g and c.g > c.b + 0.1:
+				orange += 1
+	print("SABER_SPARKS orange samples=", orange)
+	check(orange > 8, "visible orange impact sparks")
+	camera.free()

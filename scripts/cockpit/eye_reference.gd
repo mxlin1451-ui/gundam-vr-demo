@@ -15,10 +15,22 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	if get_viewport().use_xr:
-		follow_yaw(xr_camera.rotation.y, delta)
-		# 与渲染中的座舱取同一插值时刻，避免对追踪姿态再次插值。
+		sync_tracked_eye(delta)
+	elif origin.top_level:
+		# 退出 XR 后恢复座椅的变换继承，不能保留最后一帧的追踪原点。
+		origin.top_level = false
+		origin.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+		origin.global_transform = global_transform
+		origin.reset_physics_interpolation()
+
+
+func sync_tracked_eye(delta: float) -> void:
+	follow_yaw(xr_camera.rotation.y, delta)
+	# 已使用座椅的渲染姿态。脱离父变换，防止机体的插值位移再次作用在相机上。
+	if not origin.top_level:
+		origin.top_level = true
 		origin.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		align_eye(get_global_transform_interpolated())
+	align_eye(get_global_transform_interpolated())
 
 
 func follow_yaw(head_yaw: float, delta: float) -> void:
