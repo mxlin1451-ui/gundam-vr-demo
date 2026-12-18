@@ -1,0 +1,23 @@
+[gd_scene format=3 uid="uid://biyckc2aml7k"]
+
+[ext_resource type="PackedScene" uid="uid://bp28h3vxugvwn" path="res://Tscn/flight/debug_flight.tscn" id="base"]
+[ext_resource type="Script" uid="uid://bgdbactjaf6ic" path="res://scripts/weapons/missile_launcher.gd" id="launcher"]
+[ext_resource type="Script" uid="uid://deseuno4a4isg" path="res://scripts/cockpit/startup.gd" id="startup"]
+[ext_resource type="PackedScene" uid="uid://cwnomkqvygte1" path="res://Tscn/cockpit/enemy_ms.tscn" id="wing"]
+
+[node name="Sortie" unique_id=1022641030 instance=ExtResource("base")]
+script = ExtResource("startup")
+
+[node name="EnemyMS" parent="." index="10"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -300)
+
+[node name="MissileLauncher" type="Node" parent="." index="15" unique_id=375128794]
+script = ExtResource("launcher")
+
+[node name="WingLeft" parent="." node_paths=PackedStringArray("target") instance=ExtResource("wing")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -56, 10, -360)
+target = NodePath("../MechaPlayer")
+
+[node name="WingRight" parent="." node_paths=PackedStringArray("target") instance=ExtResource("wing")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 64, -12, -410)
+target = NodePath("../MechaPlayer")

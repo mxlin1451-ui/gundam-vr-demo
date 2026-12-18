@@ -1,5 +1,0 @@
-[gd_scene format=3]
-
-[ext_resource type="PackedScene" path="res://debug_flight/debug_flight.tscn" id="base"]
-
-[node name="CombatDemo" instance=ExtResource("base")]

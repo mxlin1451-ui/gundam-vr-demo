@@ -1,0 +1,219 @@
+[gd_scene format=3 uid="uid://2ioukmnp2jv5"]
+
+[ext_resource type="Script" path="res://scripts/weapons/player_salvo.gd" id="salvo"]
+[ext_resource type="Script" path="res://scripts/cockpit/threat_audio.gd" id="threat_audio"]
+[ext_resource type="Script" path="res://scripts/cockpit/impact_fx.gd" id="impact_fx"]
+[ext_resource type="Script" uid="uid://mvi70wipvd7k" path="res://scripts/debug_flight/flight_body.gd" id="1_da4nm"]
+[ext_resource type="Script" uid="uid://caf7sy0bvxfeq" path="res://scripts/debug_flight/shield.gd" id="2_restd"]
+[ext_resource type="Script" uid="uid://dw87t03xsrwtt" path="res://scripts/debug_flight/debug_flight_input.gd" id="3_qiyqt"]
+[ext_resource type="Script" uid="uid://cg5rqyd0hlk0v" path="res://scripts/debug_flight/motion_states.gd" id="4_r2feg"]
+[ext_resource type="Script" uid="uid://3pj8vvp4vigw" path="res://scripts/cockpit/target_tracker.gd" id="5_si8c2"]
+[ext_resource type="Script" uid="uid://d1fn503pfdy6r" path="res://scripts/cockpit/eye_reference.gd" id="6_tps00"]
+[ext_resource type="PackedScene" uid="uid://k8w2a2cuk1gv" path="res://Tscn/arm/arm_rig.tscn" id="7_y7pml"]
+[ext_resource type="Shader" uid="uid://ct5yudau6sq5q" path="res://scripts/shader/space_dust.gdshader" id="10_3lcvu"]
+[ext_resource type="Shader" uid="uid://dqgx4cxj4iu0e" path="res://scripts/shader/dust_streak.gdshader" id="11_5rvus"]
+[ext_resource type="PackedScene" uid="uid://h678nbc651of" path="res://Tscn/cockpit/HUD_Sphere.tscn" id="12_s6ybw"]
+[ext_resource type="Script" uid="uid://c6yp5cdgkfcsw" path="res://scripts/weapons/beam/beam_rifle.gd" id="140_oecxt"]
+[ext_resource type="Script" uid="uid://dnvyea6exwhb8" path="res://scripts/weapons/saber/beam_saber.gd" id="141_g25ly"]
+[ext_resource type="PackedScene" uid="uid://bgkbgr1ibq4d3" path="res://Tscn/weapons/saber_model.tscn" id="142_bmrlf"]
+[ext_resource type="Script" uid="uid://cr5tdyk7j4fnl" path="res://scripts/arm_rig/xr_arm_adapter.gd" id="143_od02d"]
+[ext_resource type="Shader" uid="uid://chscm3h82y0ng" path="res://scripts/shader/comfort_vignette.gdshader" id="144_djttn"]
+[ext_resource type="Script" uid="uid://cjg18mwjkv311" path="res://scripts/debug_flight/flight_feedback.gd" id="145_bw1am"]
+
+[sub_resource type="BoxShape3D" id="Shape_guard"]
+size = Vector3(5.965454, 2.4, 0.2)
+
+[sub_resource type="BoxShape3D" id="Shape_body"]
+size = Vector3(2, 2, 2.0273438)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_fk2t6"]
+resource_local_to_scene = true
+shader = ExtResource("10_3lcvu")
+shader_parameter/offset_m = Vector3(0, 0, 0)
+shader_parameter/streak = Vector3(0, 0, 0)
+shader_parameter/streak_scale = 1.0
+shader_parameter/brightness = 0.0
+
+[sub_resource type="ShaderMaterial" id="DustDraw"]
+render_priority = -100
+shader = ExtResource("11_5rvus")
+
+[sub_resource type="QuadMesh" id="DustQuad"]
+material = SubResource("DustDraw")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_j3qyg"]
+resource_local_to_scene = true
+render_priority = 127
+shader = ExtResource("144_djttn")
+shader_parameter/strength = 0.0
+shader_parameter/clear_radius = 0.7002
+
+[sub_resource type="CylinderMesh" id="ComfortRing"]
+radial_segments = 48
+rings = 0
+cap_top = false
+cap_bottom = false
+
+[node name="MechaPlayer" type="RigidBody3D" unique_id=1067742852 node_paths=PackedStringArray("flight_input")]
+physics_interpolation_mode = 1
+mass = 1000.0
+gravity_scale = 0.0
+can_sleep = false
+linear_damp_mode = 1
+angular_damp_mode = 1
+script = ExtResource("1_da4nm")
+flight_input = NodePath("FlightControlSystem")
+energy_limit_enabled = false
+
+[node name="ShieldCollider" type="Area3D" parent="." unique_id=1985123059]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, -2.4)
+collision_layer = 0
+collision_mask = 0
+monitoring = false
+script = ExtResource("2_restd")
+
+[node name="Shape" type="CollisionShape3D" parent="ShieldCollider" unique_id=1727691783]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0012817383, 0, 0)
+shape = SubResource("Shape_guard")
+
+[node name="Shield_Shape" type="MeshInstance3D" parent="ShieldCollider/Shape"]
+visible = false
+cast_shadow = 0
+
+[node name="MechaCollisionShape" type="CollisionShape3D" parent="." unique_id=214103044]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, 0, 0, 0)
+shape = SubResource("Shape_body")
+
+[node name="FlightControlSystem" type="Node" parent="." unique_id=1956429018 node_paths=PackedStringArray("left_controller", "right_controller")]
+script = ExtResource("3_qiyqt")
+left_controller = NodePath("../SeatYaw/XROrigin3D/LeftHand")
+right_controller = NodePath("../SeatYaw/XROrigin3D/RightHand")
+
+[node name="MotionStates" type="Node" parent="FlightControlSystem" unique_id=1626000254 node_paths=PackedStringArray("flight_input")]
+script = ExtResource("4_r2feg")
+flight_input = NodePath("..")
+
+[node name="TargetTracker" type="Node3D" parent="." unique_id=1924521718]
+script = ExtResource("5_si8c2")
+
+[node name="RadarArea" type="Area3D" parent="TargetTracker" unique_id=408335793]
+collision_layer = 0
+collision_mask = 1073741824
+monitorable = false
+
+[node name="SeatYaw" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0775, 0, -1.0269)
+
+[node name="CockpitInterior" type="Node3D" parent="SeatYaw" unique_id=753487300]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0775, 0, 1.0269)
+
+[node name="SeatEyeRef" type="Marker3D" parent="SeatYaw/CockpitInterior" unique_id=1271381606 node_paths=PackedStringArray("xr_camera")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0775, 0, -1.0269)
+script = ExtResource("6_tps00")
+xr_camera = NodePath("../../XROrigin3D/XRCamera3D")
+
+[node name="ArmRig" parent="." unique_id=1434880318 instance=ExtResource("7_y7pml")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0775, 0, -1.0269)
+arm_length_m = 2.0
+left_shoulder = Vector3(-2, -1, 0)
+right_shoulder = Vector3(2, -1, 0)
+rest_wrist_ratio = Vector3(0.08, -0.3, -0.65)
+twist_neutral_degrees = -66.069
+hand_roll_degrees = -13.09899999999999
+rest_hand_degrees = Vector3(8.33, 0, 0)
+elbow_min_degrees = 25.0
+elbow_max_degrees = 110.0
+shoulder_cone_degrees = 75.391
+wrist_pitch_degrees = 89.0
+wrist_yaw_degrees = 89.0
+reach_min_ratio = 0.2
+weapon_first = true
+rifle_min_cutoff = 1.0
+
+[node name="ImpactFX" type="GPUParticles3D" parent="SeatYaw/CockpitInterior"]
+emitting = false
+script = ExtResource("impact_fx")
+
+[node name="SpaceDust" type="GPUParticles3D" parent="SeatYaw/CockpitInterior" unique_id=648482769]
+visible = false
+cast_shadow = 0
+emitting = false
+amount = 768
+explosiveness = 1.0
+fixed_fps = 0
+visibility_aabb = AABB(-37, -37, -37, 74, 74, 74)
+local_coords = true
+process_material = SubResource("ShaderMaterial_fk2t6")
+draw_pass_1 = SubResource("DustQuad")
+
+[node name="HUD_Sphere" parent="SeatYaw/CockpitInterior" unique_id=1283144052 node_paths=PackedStringArray("flight_input", "tracker", "body") instance=ExtResource("12_s6ybw")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0775, 0, -1.0269)
+flight_input = NodePath("../../../FlightControlSystem")
+tracker = NodePath("../../../TargetTracker")
+body = NodePath("../../..")
+
+[node name="CockpitLight" type="OmniLight3D" parent="SeatYaw/CockpitInterior/HUD_Sphere" unique_id=1086728001]
+light_energy = 1.12
+light_specular = 0.35
+omni_range = 9.336736
+omni_attenuation = 0.65
+
+[node name="PlayerSalvo" type="Node" parent="."]
+script = ExtResource("salvo")
+
+[node name="BeamRifle" type="Node3D" parent="." unique_id=1927778369 node_paths=PackedStringArray("flight_input", "sight", "own_body", "arm_controller")]
+script = ExtResource("140_oecxt")
+flight_input = NodePath("../FlightControlSystem")
+sight = NodePath("../SeatYaw/CockpitInterior/HUD_Sphere")
+own_body = NodePath("..")
+arm_controller = NodePath("../ArmRig")
+pool_size = 7
+
+[node name="BeamSaber" type="Node3D" parent="." unique_id=1155893998 node_paths=PackedStringArray("arm_controller", "motion_states")]
+process_priority = 110
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 1.7549069, -0.9050042, -2.8905632)
+script = ExtResource("141_g25ly")
+arm_controller = NodePath("../ArmRig")
+motion_states = NodePath("../FlightControlSystem/MotionStates")
+
+[node name="ModelMount" parent="BeamSaber" unique_id=1431778953 instance=ExtResource("142_bmrlf")]
+transform = Transform3D(0.48850664, -0.2318314, -0.8411986, 0.16302547, 0.97133225, -0.17302248, 0.85719573, -0.05261421, 0.5122964, -0.004615128, -0.1946123, 0.3913771)
+
+[node name="XROrigin3D" type="XROrigin3D" parent="SeatYaw" unique_id=1065096431 node_paths=PackedStringArray("flight_input", "arm_controller", "xr_camera", "left_controller", "right_controller")]
+script = ExtResource("143_od02d")
+flight_input = NodePath("../../FlightControlSystem")
+arm_controller = NodePath("../../ArmRig")
+xr_camera = NodePath("XRCamera3D")
+left_controller = NodePath("LeftHand")
+right_controller = NodePath("RightHand")
+
+[node name="XRCamera3D" type="XRCamera3D" parent="SeatYaw/XROrigin3D" unique_id=1563855283]
+near = 0.02
+
+[node name="ComfortVignette" type="MeshInstance3D" parent="SeatYaw/XROrigin3D/XRCamera3D" unique_id=655415489]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1)
+visible = false
+material_override = SubResource("ShaderMaterial_j3qyg")
+cast_shadow = 0
+ignore_occlusion_culling = true
+mesh = SubResource("ComfortRing")
+
+[node name="LeftHand" type="XRController3D" parent="SeatYaw/XROrigin3D" unique_id=1167258805]
+tracker = &"left_hand"
+pose = &"grip"
+
+[node name="RightHand" type="XRController3D" parent="SeatYaw/XROrigin3D" unique_id=1713393232]
+tracker = &"right_hand"
+pose = &"grip"
+
+[node name="ThreatAudio" type="Node" parent="."]
+script = ExtResource("threat_audio")
+
+[node name="FlightFeedback" type="Node" parent="." unique_id=961755617 node_paths=PackedStringArray("body", "camera", "cockpit_art", "dust", "vignette")]
+process_priority = -10
+script = ExtResource("145_bw1am")
+body = NodePath("..")
+camera = NodePath("../SeatYaw/XROrigin3D/XRCamera3D")
+cockpit_art = NodePath("../SeatYaw/CockpitInterior/HUD_Sphere/Cockpit_Assembly")
+dust = NodePath("../SeatYaw/CockpitInterior/SpaceDust")
+vignette = NodePath("../SeatYaw/XROrigin3D/XRCamera3D/ComfortVignette")

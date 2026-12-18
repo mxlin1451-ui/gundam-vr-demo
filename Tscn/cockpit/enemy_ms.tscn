@@ -1,0 +1,18 @@
+[gd_scene format=3 uid="uid://cwnomkqvygte1"]
+
+[ext_resource type="Script" uid="uid://cm2ptiwdvtynj" path="res://scripts/cockpit/enemy_unit.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://bifd4xddnxmof" path="res://resource/Model/dom.glb" id="dom"]
+
+[node name="EnemyMS" type="Area3D" unique_id=351413027]
+script = ExtResource("1")
+
+[node name="ModelLight" type="OmniLight3D" parent="." unique_id=786938065]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 8, -10)
+light_energy = 3.5
+light_specular = 0.35
+light_cull_mask = 2
+omni_range = 26.0
+omni_attenuation = 0.45
+
+[node name="Model" parent="." unique_id=1118882416 instance=ExtResource("dom")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -6.65, 0)

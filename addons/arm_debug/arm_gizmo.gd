@@ -1,7 +1,7 @@
 @tool
 extends EditorNode3DGizmoPlugin
-const Geometry = preload("res://arm_rig/arm_debug_geometry.gd")
-const RigScript = preload("res://arm_rig/arm_controller.gd")
+const Geometry = preload("res://scripts/arm_rig/arm_debug_geometry.gd")
+const RigScript = preload("res://scripts/arm_rig/arm_controller.gd")
 var undo_redo: EditorUndoRedoManager
 
 func _init() -> void:

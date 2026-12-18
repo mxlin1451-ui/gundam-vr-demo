@@ -1,7 +1,7 @@
 @tool
 extends EditorInspectorPlugin
 const RangeProperty = preload("res://addons/arm_debug/range_property.gd")
-const RigScript = preload("res://arm_rig/arm_controller.gd")
+const RigScript = preload("res://scripts/arm_rig/arm_controller.gd")
 
 func _can_handle(object: Object) -> bool:
 	return object is RigScript

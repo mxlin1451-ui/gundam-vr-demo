@@ -1,0 +1,15 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/cockpit/melee_lock_marker.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://resource/texture/HUD/Target/melee_tracking.png" id="2_tracking"]
+[ext_resource type="Texture2D" path="res://resource/texture/HUD/Target/melee_transition.png" id="3_transition"]
+[ext_resource type="Texture2D" path="res://resource/texture/HUD/Target/melee_locked.png" id="4_locked"]
+
+[node name="MeleeLockMarker" type="Sprite3D"]
+cast_shadow = 0
+pixel_size = 0.0013
+texture = ExtResource("2_tracking")
+script = ExtResource("1_script")
+tracking_texture = ExtResource("2_tracking")
+transition_texture = ExtResource("3_transition")
+locked_texture = ExtResource("4_locked")
